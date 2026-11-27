@@ -1,0 +1,31 @@
+{
+  "name": "goalvance",
+  "version": "1.0.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "setup": "bash scripts/install-deps.sh",
+    "start": "expo start --dev-client",
+    "ios": "expo run:ios",
+    "android": "expo run:android",
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/domain/*.test.ts supabase/functions/tests/*.test.ts",
+    "test:all": "npm test && npm run test:db",
+    "test:db": "bash supabase/tests/run.sh",
+    "db:types": "supabase gen types typescript --linked > src/types/supabase.ts",
+    "functions:deploy": "supabase functions deploy ai-coach delete-account sync-subscription && supabase functions deploy ad-reward revenuecat-webhook --no-verify-jwt",
+    "build:preview": "eas build --profile preview --platform all",
+    "build:prod": "eas build --profile production --platform all"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.58.0",
+    "@tanstack/react-query": "^5.90.0",
+    "zustand": "^5.0.8"
+  },
+  "devDependencies": {
+    "@types/react": "~19.2.0",
+    "tsx": "^4.20.0",
+    "typescript": "~5.9.0"
+  }
+}

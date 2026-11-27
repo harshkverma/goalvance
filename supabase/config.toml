@@ -1,0 +1,43 @@
+# Supabase CLI project config (excerpt — `supabase init` generates the full file).
+project_id = "goalvance"
+
+[api]
+max_rows = 1000
+
+[auth]
+site_url = "goalvance://"
+additional_redirect_urls = ["goalvance://auth/callback", "exp://*"]
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+
+[auth.external.google]
+enabled = true
+client_id = "env(GOOGLE_WEB_CLIENT_ID)"
+secret = "env(GOOGLE_CLIENT_SECRET)"
+# Native sign-in sends ID tokens from the iOS/Android client ids too:
+skip_nonce_check = true
+
+[auth.external.apple]
+enabled = true
+client_id = "env(APPLE_SERVICES_ID)"   # bundle id for native; Services ID for web
+secret = "env(APPLE_CLIENT_SECRET)"
+
+[auth.external.facebook]
+enabled = true
+client_id = "env(FACEBOOK_APP_ID)"
+secret = "env(FACEBOOK_APP_SECRET)"
+
+[functions.ai-coach]
+verify_jwt = true
+
+[functions.delete-account]
+verify_jwt = true
+
+[functions.sync-subscription]
+verify_jwt = true
+
+[functions.ad-reward]
+verify_jwt = false      # called by Google; authenticated by ECDSA signature
+
+[functions.revenuecat-webhook]
+verify_jwt = false      # called by RevenueCat; authenticated by shared secret
