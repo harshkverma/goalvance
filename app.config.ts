@@ -2,7 +2,12 @@
 import type { ExpoConfig } from "expo/config";
 
 const IS_PROD = process.env.APP_VARIANT === "production";
-const env = (k: string, fallback = "") => process.env[k] ?? fallback;
+// Trim values: a stray space or line break pasted into an env var would otherwise fail validation.
+const env = (k: string, fallback = "") => (process.env[k] ?? "").trim() || fallback;
+
+/** Masks a value for error messages: shows the start/end and length, never the full value. */
+const describe = (v: string) =>
+  !v ? "(empty)" : `"${v.slice(0, 14)}…${v.slice(-4)}" (${v.length} chars)`;
 
 // AdMob application IDs.
 // Google test IDs are available for development.
@@ -32,7 +37,9 @@ if (IS_PROD) {
     )
   ) {
     throw new Error(
-      "A valid production EXPO_PUBLIC_ADMOB_APP_ID_IOS is required."
+      "A valid production EXPO_PUBLIC_ADMOB_APP_ID_IOS is required " +
+        "(format ca-app-pub-<16 digits>~<10 digits>, not Google's test ID). " +
+        `Received ${process.env.EXPO_PUBLIC_ADMOB_APP_ID_IOS === undefined ? "nothing: the variable is not set for this build" : describe(EXPO_PUBLIC_ADMOB_APP_ID_IOS)}.`
     );
   }
 
@@ -43,7 +50,8 @@ if (IS_PROD) {
     GOOGLE_IOS_URL_SCHEME.includes("REPLACE_ME")
   ) {
     throw new Error(
-      "A valid production GOOGLE_IOS_URL_SCHEME is required."
+      "A valid production GOOGLE_IOS_URL_SCHEME is required (com.googleusercontent.apps.…). " +
+        `Received ${process.env.GOOGLE_IOS_URL_SCHEME === undefined ? "nothing: the variable is not set for this build" : describe(GOOGLE_IOS_URL_SCHEME)}.`
     );
   }
 }
