@@ -61,15 +61,16 @@ function Frame({ theme, children, glowAt = 0.38, decor }: { theme: ShareTheme; c
   );
 }
 
+const LOGO_MARK = require("../../../assets/logo-mark.png");
+
+/** Goalvance logo: the G-arrow mark plus the two-tone wordmark, as in the brand logo. */
 function Brand() {
   return (
     <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "flex-end", gap: 2.5, height: 18 }}>
-        <View style={{ width: 5, height: 8, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.55)" }} />
-        <View style={{ width: 5, height: 13, borderRadius: 3, backgroundColor: "rgba(255,255,255,0.8)" }} />
-        <View style={{ width: 5, height: 18, borderRadius: 3, backgroundColor: "#FFFFFF" }} />
-      </View>
-      <Text variant="bodyStrong" color="white" style={{ letterSpacing: 2.5, fontSize: 14 }}>GOALVANCE</Text>
+      <Image source={LOGO_MARK} style={{ width: 26, height: 23 }} contentFit="contain" />
+      <Text variant="bodyStrong" color="white" style={{ fontSize: 17, letterSpacing: -0.2 }}>
+        Goal<Text variant="bodyStrong" color="#5D57FC" style={{ fontSize: 17, letterSpacing: -0.2 }}>vance</Text>
+      </Text>
     </View>
   );
 }
