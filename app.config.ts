@@ -64,6 +64,10 @@ if (IS_PROD) {
   }
 }
 
+// Voice mode (AI coach). Apple rejects builds without these purpose strings (ITMS-90683).
+const MICROPHONE_DESCRIPTION = "Goalvance uses the microphone so you can talk to your AI coach.";
+const SPEECH_DESCRIPTION = "Goalvance turns your voice into text so your AI coach can understand you.";
+
 const TRACKING_DESCRIPTION =
   "This permission allows Goalvance to show more relevant advertisements.";
 
@@ -90,6 +94,8 @@ const config: ExpoConfig = {
     },
 
     infoPlist: {
+      NSMicrophoneUsageDescription: MICROPHONE_DESCRIPTION,
+      NSSpeechRecognitionUsageDescription: SPEECH_DESCRIPTION,
       LSApplicationQueriesSchemes: [
         "instagram",
         "instagram-stories",
@@ -152,10 +158,8 @@ const config: ExpoConfig = {
     [
       "expo-speech-recognition",
       {
-        microphonePermission:
-          "Goalvance uses the microphone so you can talk to your AI coach.",
-        speechRecognitionPermission:
-          "Goalvance turns your voice into text so your AI coach can understand you.",
+        microphonePermission: MICROPHONE_DESCRIPTION,
+        speechRecognitionPermission: SPEECH_DESCRIPTION,
       },
     ],
 
@@ -174,7 +178,8 @@ const config: ExpoConfig = {
         photosPermission:
           "Goalvance uses your photos so you can choose a profile picture.",
         cameraPermission: false,
-        microphonePermission: false,
+        // Must NOT be false: `false` deletes NSMicrophoneUsageDescription, which voice mode needs.
+        microphonePermission: MICROPHONE_DESCRIPTION,
       },
     ],
 
