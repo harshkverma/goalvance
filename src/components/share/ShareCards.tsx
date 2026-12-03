@@ -61,7 +61,7 @@ function Frame({ theme, children, glowAt = 0.38, decor }: { theme: ShareTheme; c
   );
 }
 
-const LOGO_MARK = require("../../../assets/logo-mark.png");
+const LOGO_MARK = require("../../../assets/logo-mark.png"); // white mark: share cards are always dark
 
 /** Goalvance logo: the G-arrow mark plus the two-tone wordmark, as in the brand logo. */
 function Brand() {
