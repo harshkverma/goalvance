@@ -53,7 +53,8 @@ export function useSendMessage() {
         meta: { actions: res.actions.map((a) => ({ type: a.type, goal_id: a.goal.id })) },
         created_at: new Date().toISOString(),
       }]);
-      qc.setQueryData(qk.credits, res.credits);
+      if (res.credits) qc.setQueryData(qk.credits, res.credits);
+      void qc.invalidateQueries({ queryKey: qk.credits });
 
       for (const a of res.actions) {
         if (a.type === "progress_logged") {
@@ -77,7 +78,10 @@ export function useSendMessage() {
         qc.invalidateQueries({ queryKey: qk.milestones });
       }
     },
-    onError: (_e, _m, ctx) => { if (ctx) remove(ctx.tempId); },
+    onError: (_e, _m, ctx) => {
+      if (ctx) remove(ctx.tempId);
+      void qc.invalidateQueries({ queryKey: qk.credits });
+    },
   });
 }
 

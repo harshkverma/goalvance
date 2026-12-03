@@ -3,7 +3,7 @@
 // disclosure, Restore Purchases, and links to Terms of Use (EULA) and Privacy Policy.
 import { useEffect, useMemo, useState } from "react";
 import { ActivityIndicator, Alert, Linking, Platform, ScrollView, View } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
@@ -36,6 +36,11 @@ const HEADLINES: Record<string, string> = {
 };
 
 export default function Subscription() {
+  if (!env.enablePurchases) return <Redirect href="/(tabs)/profile" />;
+  return <SubscriptionContent />;
+}
+
+function SubscriptionContent() {
   const { data: plan, isLoading } = usePlan();
   if (isLoading || !plan) {
     return <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}><ActivityIndicator /></View>;

@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 import type { ComponentRef } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, TextInput, View } from "react-native";
@@ -47,6 +48,10 @@ export default function Coach() {
   const send = useSendMessage();
   const clear = useClearChat();
   const { data: credits } = useCredits();
+  const dailyMode = !env.enablePurchases || credits?.allowance_period === "daily";
+  const exhaustedMessage = dailyMode
+    ? "You have used all 10 AI credits for today. Your credits renew automatically each day."
+    : "You are out of AI messages this month.";
   const { data: goals } = useGoals();
   const [text, setText] = useState(prompt ?? "");
   const [voiceOpen, setVoiceOpen] = useState(false);
@@ -59,11 +64,11 @@ export default function Coach() {
   }, [text, focused]);
 
   const sendVoice = async (msg: string) => {
-    if ((credits?.total ?? 1) <= 0) throw new Error("You're out of AI messages this month. Close voice mode to get more.");
+    // The server checks the current UTC day; never block a fresh day with stale cached credits.
     try {
       return (await send.mutateAsync(msg)).reply;
     } catch (e) {
-      if (e instanceof ApiError && e.code === "insufficient_credits") throw new Error("You're out of AI messages this month.");
+      if (e instanceof ApiError && e.code === "insufficient_credits") throw new Error(exhaustedMessage);
       if (e instanceof ApiError && e.code === "ai_paused") throw new Error("Your coach is taking a short break. Please try again later.");
       throw new Error("Couldn't reach your coach. Tap to try again.");
     }
@@ -76,7 +81,7 @@ export default function Coach() {
   const submit = (value = text) => {
     const msg = value.trim();
     if (!msg || send.isPending) return;
-    if ((credits?.total ?? 1) <= 0) return outOfCredits();
+    // Let the server enforce the current allowance, including when midnight has passed.
     setText("");
     send.mutate(msg, {
       onError: (e) => {
@@ -90,16 +95,23 @@ export default function Coach() {
     });
   };
 
-  const outOfCredits = () =>
+  const outOfCredits = () => {
+    if (dailyMode) {
+      Alert.alert("Daily AI limit reached", exhaustedMessage + " You can still create and track goals manually.", [{ text: "OK" }]);
+      return;
+    }
     Alert.alert("You're out of AI messages",
-      isPlus
+      !env.enablePurchases
+        ? exhaustedMessage
+        : isPlus
         ? "You've used this month's Plus allowance. Grab a credit pack to keep chatting — your allowance refills on the 1st."
         : `Free includes ${credits?.free_monthly ?? 10} messages a month. Goalvance Plus gives you 300, or watch a short ad for more.`,
       [
         { text: "Not now", style: "cancel" },
-        { text: isPlus ? "Get credits" : "Get more free", onPress: () => router.push("/store") },
-        ...(isPlus ? [] : [{ text: "Try Plus", onPress: () => router.push({ pathname: "/subscription", params: { reason: "credits" } }) }]),
+        { text: env.enablePurchases && isPlus ? "Get credits" : "Get more free", onPress: () => router.push("/store") },
+        ...(!env.enablePurchases || isPlus ? [] : [{ text: "Try Plus", onPress: () => router.push({ pathname: "/subscription", params: { reason: "credits" } }) }]),
       ]);
+  };
 
   const confirmClear = () =>
     Alert.alert("Clear conversation?", "Your goals and progress stay. Only the chat history is removed.", [
@@ -170,7 +182,7 @@ export default function Coach() {
             )}
           </View>
           <Text variant="micro" color="subtle" align="center" style={{ marginTop: 6 }}>
-            {credits?.total ?? "–"} messages left · {isPlus ? "Goalvance Plus" : "Free plan"}
+            {dailyMode ? `${credits?.total ?? "–"} / ${credits?.free_daily ?? 10} credits left today` : `${credits?.total ?? "–"} messages left · ${isPlus ? "Goalvance Plus" : "Free plan"}`}
           </Text>
         </View>
       </KeyboardAvoidingView>

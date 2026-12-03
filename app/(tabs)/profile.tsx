@@ -38,7 +38,7 @@ export default function ProfileScreen() {
   const recentBadges = badges.slice(0, 6).map((b) => ({ b, d: defs.find((d) => d.code === b.badge_code) })).filter((x) => x.d);
 
   const confirmReset = () =>
-    Alert.alert("Reset all progress?", "This deletes all goals, history, badges and coach chats. Your account, credits and subscription stay.", [
+    Alert.alert("Reset all progress?", "This deletes all goals, history, badges and coach chats. Your account and credits stay.", [
       { text: "Cancel", style: "cancel" },
       { text: "Reset", style: "destructive", onPress: () => reset.mutate(undefined, {
         onSuccess: () => toast({ message: "Your progress was reset", icon: "refresh" }),
@@ -47,7 +47,7 @@ export default function ProfileScreen() {
     ]);
 
   const confirmDelete = () => {
-    const subNote = plan?.is_plus && plan.will_renew
+    const subNote = env.enablePurchases && plan?.is_plus && plan.will_renew
       ? `\n\nYou have an active subscription. Deleting your account does NOT cancel it. Cancel it in your ${Platform.OS === "ios" ? "App Store" : "Google Play"} settings first.`
       : "";
     Alert.alert(
@@ -93,7 +93,7 @@ export default function ProfileScreen() {
         <View style={{ flex: 1, gap: 2 }}>
           <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
             <Text variant="headline" numberOfLines={1} style={{ flexShrink: 1 }}>{name}</Text>
-            {plan?.is_plus && (
+            {env.enablePurchases && plan?.is_plus && (
               <View style={{ flexDirection: "row", alignItems: "center", gap: 3, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 8, backgroundColor: t.colors.primary }}>
                 <Ionicons name="diamond" size={10} color="#FFF" /><Text variant="micro" color="white">PLUS</Text>
               </View>
@@ -106,7 +106,7 @@ export default function ProfileScreen() {
       </PressableScale>
 
       {/* Plan */}
-      {plan && !plan.is_plus ? (
+      {env.enablePurchases && plan && !plan.is_plus ? (
         <PressableScale onPress={() => router.push("/subscription")} accessibilityLabel="Upgrade to Goalvance Plus">
           <LinearGradient colors={[t.colors.primary, shade(t.colors.primary, 0.35)]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
             style={{ borderRadius: 24, padding: 18, flexDirection: "row", alignItems: "center", gap: 14 }}>
@@ -150,8 +150,8 @@ export default function ProfileScreen() {
 
       <Group title="Account">
         <Row icon="person-outline" label="Personal info" onPress={() => router.push("/profile/edit")} />
-        <Row icon="diamond-outline" label="Subscription" value={plan?.is_plus ? "Plus" : "Free"} onPress={() => router.push("/subscription")} />
-        <Row icon="sparkles-outline" label="AI credits" value={credits ? String(credits.total) : undefined} onPress={() => router.push("/store")} last />
+        {env.enablePurchases && <Row icon="diamond-outline" label="Subscription" value={plan?.is_plus ? "Plus" : "Free"} onPress={() => router.push("/subscription")} />}
+        <Row icon="sparkles-outline" label={env.enablePurchases ? "AI credits" : "Daily AI credits"} value={credits ? (env.enablePurchases ? String(credits.total) : `${credits.total} / ${credits.free_daily ?? 10}`) : undefined} onPress={() => router.push("/store")} last />
       </Group>
 
       <Group title="App">

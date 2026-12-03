@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 import { router } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/theme/ThemeProvider";
@@ -12,7 +13,7 @@ export function CreditPill() {
     <PressableScale
       onPress={() => router.push("/store")}
       accessibilityRole="button"
-      accessibilityLabel={`${data?.total ?? 0} AI credits. Get more`}
+      accessibilityLabel={env.enablePurchases ? `${data?.total ?? 0} AI credits. Get more` : `${data?.total ?? 0} of ${data?.free_daily ?? 10} daily AI credits remaining. View balance`}
       style={{
         flexDirection: "row", alignItems: "center", gap: 6, height: 34, paddingHorizontal: 12, borderRadius: 17,
         backgroundColor: low ? t.colors.flameSoft : t.colors.primarySoft,
@@ -22,7 +23,7 @@ export function CreditPill() {
       <Text variant="caption" color={low ? "flame" : "primary"} style={{ fontVariant: ["tabular-nums"] }}>
         {data?.total ?? "–"}
       </Text>
-      <Ionicons name="add-circle" size={16} color={low ? t.colors.flame : t.colors.primary} />
+      <Ionicons name={env.enablePurchases ? "add-circle" : "information-circle-outline"} size={16} color={low ? t.colors.flame : t.colors.primary} />
     </PressableScale>
   );
 }

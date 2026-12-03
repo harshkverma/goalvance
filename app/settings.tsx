@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 // Settings: appearance (theme + Plus accent), notifications, haptics, coach, about.
 import { Alert, Linking, Switch, View } from "react-native";
 import { router, Stack } from "expo-router";
@@ -56,7 +57,7 @@ export default function Settings() {
           </View>
         </Group>
 
-        <Group title="Accent color">
+        {(env.enablePurchases || isPlus) && <Group title="Accent color">
           <View style={{ padding: 14, gap: 12 }}>
             <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 12 }}>
               {ACCENTS.map((a, i) => {
@@ -75,7 +76,7 @@ export default function Settings() {
             </View>
             {!isPlus && <Text variant="caption" color="muted">Custom accents are included with Goalvance Plus.</Text>}
           </View>
-        </Group>
+        </Group>}
 
         <Group title="Notifications">
           <View style={{ padding: 14, gap: 10 }}>
@@ -106,10 +107,10 @@ export default function Settings() {
         </Group>
 
         <Group title="AI coach">
-          <Row icon="sparkles-outline" label="Automatic AI briefings" right={<Switch disabled={!daily.data || daily.toggle.isPending} value={daily.data?.enabled ?? false} onValueChange={(v) => {
+          {env.enablePurchases && <Row icon="sparkles-outline" label="Automatic AI briefings" right={<Switch disabled={!daily.data || daily.toggle.isPending} value={daily.data?.enabled ?? false} onValueChange={(v) => {
             const update = () => daily.toggle.mutate(v, { onError: () => Alert.alert("Could not update", "Please try again.") });
             if (v) Alert.alert("Automatic AI briefings", "Active goal titles, saved actions and recent progress are sent to our AI provider once daily to prepare your note. No message credits are used.", [{ text: "Cancel", style: "cancel" }, { text: "Enable", onPress: update }]); else update();
-          }} trackColor={{ true: t.colors.primary }} />} />
+          }} trackColor={{ true: t.colors.primary }} />} />}
           <Row icon="chatbubbles-outline" label="Clear chat history" destructive last
             onPress={() => Alert.alert("Clear chat history?", "Your goals and progress stay.", [
               { text: "Cancel", style: "cancel" },

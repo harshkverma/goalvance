@@ -1,3 +1,5 @@
+import { useEffect } from "react";
+import { AppState } from "react-native";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { invokeFunction, supabase } from "@/lib/supabase";
 import { qk } from "@/lib/queryClient";
@@ -29,7 +31,8 @@ export function useUpdateProfile() {
 }
 
 export function useCredits() {
-  return useQuery({
+  const qc = useQueryClient();
+  const query = useQuery({
     queryKey: qk.credits,
     queryFn: async () => {
       const { data, error } = await supabase.rpc("get_credit_balance");
@@ -37,7 +40,36 @@ export function useCredits() {
       return data as CreditBalance;
     },
     staleTime: 10_000,
+    refetchOnMount: "always",
+    // Recover automatically if the request fails or the last known daily balance expires.
+    // Normal, healthy balances are not polled.
+    refetchInterval: (q) => {
+      if (q.state.status === "error") return 30_000;
+      const balance = q.state.data;
+      if (balance?.allowance_period === "daily" && Date.parse(balance.resets_at) <= Date.now()) {
+        return 30_000;
+      }
+      return false;
+    },
+    refetchIntervalInBackground: false,
   });
+  const resetsAt = query.data?.resets_at;
+  useEffect(() => {
+    const sub = AppState.addEventListener("change", (state) => {
+      if (state === "active") void qc.invalidateQueries({ queryKey: qk.credits }, { cancelRefetch: false });
+    });
+    return () => sub.remove();
+  }, [qc]);
+  useEffect(() => {
+    if (query.data?.allowance_period !== "daily" || !resetsAt) return;
+    const remaining = Date.parse(resetsAt) - Date.now();
+    if (!Number.isFinite(remaining)) return;
+    const timer = setTimeout(() => {
+      void qc.invalidateQueries({ queryKey: qk.credits }, { cancelRefetch: false });
+    }, Math.max(1000, remaining + 1000));
+    return () => clearTimeout(timer);
+  }, [qc, resetsAt, query.data?.allowance_period]);
+  return query;
 }
 
 /** Server grants credits asynchronously (ad SSV / store webhook): poll briefly for the new balance. */

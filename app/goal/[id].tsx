@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 import { useMemo, useState, type ReactNode } from "react";
 import { ActionSheetIOS, Alert, Platform, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
@@ -314,7 +315,7 @@ function ShieldCard({ goal, checkIns, shielded, today }: { goal: Goal; checkIns:
   const { data: plan } = usePlan();
   const apply = useApplyShield(goal.id);
   const opp = shieldOpportunity(goal, checkIns, shielded, today);
-  if (!opp) return null;
+  if (!opp || (!env.enablePurchases && !isPlus)) return null;
   const noun = periodNoun[goal.period!];
   const left = plan?.shields_left ?? 0;
 
@@ -361,7 +362,7 @@ function Insights({ goal, checkIns, today, color }: { goal: Goal; checkIns: Chec
   const rate = completionRate(goal, checkIns, today, 12);
   const best = bestWeekday(checkIns);
   const label = period === "daily" ? "Last 12 days" : period === "weekly" ? "Last 12 weeks" : "Last 12 months";
-  if (checkIns.length < 2) return null;
+  if (checkIns.length < 2 || (!env.enablePurchases && !isPlus)) return null;
 
   const body = (
     <View style={{ gap: 14 }}>

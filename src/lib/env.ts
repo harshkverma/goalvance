@@ -23,4 +23,5 @@ export const env = {
   shareUrl: process.env.EXPO_PUBLIC_SHARE_URL ?? "https://goalvance.co",
   /** Meta app id (same as Facebook Login) — required for Instagram/Facebook Stories sharing. */
   facebookAppId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID ?? "",
+  enablePurchases: process.env.EXPO_PUBLIC_ENABLE_PURCHASES === "true",
 };

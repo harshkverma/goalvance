@@ -10,7 +10,7 @@ let configured = false;
 
 /** RevenueCat handles StoreKit/Play Billing; our backend mirrors entitlements server-side. */
 export function configurePurchases() {
-  if (configured) return;
+  if (!env.enablePurchases || configured) return;
   const apiKey = Platform.OS === "ios" ? env.revenueCatIos : env.revenueCatAndroid;
   if (!apiKey) return;
   if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.WARN);
@@ -68,6 +68,9 @@ export async function getCreditPackages(): Promise<PurchasesPackage[]> {
 export type PurchaseResult = { status: "purchased"; customerInfo: CustomerInfo } | { status: "cancelled" };
 
 export async function purchasePackage(pkg: PurchasesPackage): Promise<PurchaseResult> {
+  if (!env.enablePurchases || !configured) {
+    throw new Error("Purchases are currently disabled.");
+  }
   try {
     const { customerInfo } = await Purchases.purchasePackage(pkg);
     return { status: "purchased", customerInfo };
@@ -94,6 +97,7 @@ export function onCustomerInfoChange(cb: (info: CustomerInfo) => void): () => vo
 
 /** Opens the store's subscription management (cancel / change plan). */
 export async function openManageSubscriptions() {
+  if (!env.enablePurchases) return;
   let url: string | null = null;
   if (configured) {
     try { url = (await Purchases.getCustomerInfo()).managementURL; } catch { /* fall through */ }

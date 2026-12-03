@@ -1,4 +1,5 @@
-// AI credits: free monthly allowance, rewarded ads (+N, daily cap), and in-app purchase packs.
+import { env } from "@/lib/env";
+// AI credits: daily allowance for the free release; legacy purchases preserved.
 import { useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, Alert, ScrollView, View } from "react-native";
 import type { PurchasesPackage } from "react-native-purchases";
@@ -15,6 +16,49 @@ import { haptics } from "@/lib/haptics";
 import { Button, Card, PressableScale, Text } from "@/components/ui";
 
 export default function Store() {
+  return env.enablePurchases ? <LegacyStore /> : <DailyCredits />;
+}
+
+function DailyCredits() {
+  const t = useTheme();
+  const { data: credits, isError, isFetching } = useCredits();
+  const limit = credits?.free_daily ?? 10;
+  const valid = credits?.allowance_period === "daily";
+  const remaining = valid ? credits.total : null;
+  const resetTime = valid ? new Date(credits.resets_at).toLocaleString(undefined, {
+    month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+  }) : null;
+  return (
+    <ScrollView style={{ backgroundColor: t.colors.background }} contentContainerStyle={{ padding: 20, gap: 16, paddingBottom: 48 }}>
+      <LinearGradient colors={t.dark ? ["#2A2A72", "#3D2A7A"] : ["#5B5BF7", "#8B5CF6"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
+        style={{ borderRadius: 28, padding: 22, gap: 10 }}>
+        <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+          <Ionicons name="sparkles" size={20} color="#FFF" />
+          <Text variant="caption" color="rgba(255,255,255,0.85)">TODAY'S AVAILABLE CREDITS</Text>
+          {isFetching && <ActivityIndicator color="#FFF" size="small" />}
+        </View>
+        <Text variant="display" color="white">{remaining ?? "–"} / {limit} credits</Text>
+        <View style={{ height: 8, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.25)", overflow: "hidden" }}>
+          <View style={{ height: 8, backgroundColor: "#FFF", width: `${Math.min(100, Math.max(0, (remaining ?? 0) / limit * 100))}%` }} />
+        </View>
+        <Text variant="caption" color="rgba(255,255,255,0.85)">{remaining === null ? (isFetching ? "Checking your daily balance" : "Balance unavailable") : `${limit - remaining} credits used today`}</Text>
+      </LinearGradient>
+      <Card style={{ gap: 8 }}>
+        <Text variant="headline">Daily renewal</Text>
+        <Text color="muted">You receive {limit} credits each day. Unused credits do not carry over.</Text>
+        {resetTime && <Text variant="caption" color="primary">Next renewal: {resetTime} (your local time)</Text>}
+        <Text variant="caption" color="muted">All balances renew at midnight UTC.</Text>
+        {(isError || (!isFetching && !valid)) && <Text variant="caption" color="muted">Daily balance temporarily unavailable. It updates automatically.</Text>}
+      </Card>
+      <Card style={{ gap: 6 }}>
+        <Text variant="headline">How credits work</Text>
+        <Text color="muted">One AI Coach message uses one credit. Creating and tracking goals manually is always free.</Text>
+      </Card>
+    </ScrollView>
+  );
+}
+
+function LegacyStore() {
   const t = useTheme();
   const userId = useUserId();
   const { data: credits, refetch } = useCredits();
@@ -25,6 +69,7 @@ export default function Store() {
   const [crediting, setCrediting] = useState(false);
 
   useEffect(() => {
+    if (!env.enablePurchases) return;
     getCreditPackages().then(setPackages).catch(() => setPackages([]));
   }, []);
 
@@ -47,6 +92,7 @@ export default function Store() {
   const ad = useRewardedAd(userId, waitForCredit);
 
   const buy = async (pkg: PurchasesPackage) => {
+    if (!env.enablePurchases) return;
     setBuying(pkg.identifier);
     try {
       const r = await purchasePackage(pkg);
@@ -76,7 +122,7 @@ export default function Store() {
         <Text variant="caption" color="rgba(255,255,255,0.7)">1 credit = 1 coach message. Tracking progress is always free.</Text>
       </LinearGradient>
 
-      {!isPlus && (
+      {env.enablePurchases && !isPlus && (
         <PressableScale onPress={() => router.push({ pathname: "/subscription", params: { reason: "credits" } })}
           style={{ flexDirection: "row", alignItems: "center", gap: 14, padding: 16, borderRadius: 22, backgroundColor: t.colors.primarySoft }}>
           <Ionicons name="diamond" size={22} color={t.colors.primary} />
@@ -88,7 +134,7 @@ export default function Store() {
         </PressableScale>
       )}
 
-      {!isPlus && <Card style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+      {!isPlus && credits?.allowance_period !== "daily" && <Card style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
         <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: t.colors.successSoft, alignItems: "center", justifyContent: "center" }}>
           <Ionicons name="play" size={22} color={t.colors.success} />
         </View>
@@ -104,6 +150,7 @@ export default function Store() {
         />
       </Card>}
 
+      {env.enablePurchases && <>
       <Text variant="headline" style={{ marginTop: 6 }}>Credit packs</Text>
       {packages === null ? <ActivityIndicator color={t.colors.primary} /> : packages.length === 0 ? (
         <Text color="muted">Packs aren't available right now. Please try again later.</Text>
@@ -130,9 +177,10 @@ export default function Store() {
           </PressableScale>
         );
       })}
+      </>}
 
       <Text variant="caption" color="subtle" align="center" style={{ marginTop: 8 }}>
-        Purchased and ad credits never expire. Payments are processed by the App Store / Google Play.
+        {env.enablePurchases ? "Purchased and ad credits never expire. Payments are processed by the App Store / Google Play." : "Ad reward credits never expire."}
       </Text>
     </ScrollView>
   );

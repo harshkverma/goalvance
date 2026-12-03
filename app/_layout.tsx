@@ -1,3 +1,4 @@
+import { env } from "@/lib/env";
 import { useEffect, useRef } from "react";
 import { ActivityIndicator, Platform, View } from "react-native";
 import { router, Stack } from "expo-router";
@@ -85,7 +86,9 @@ function RootNavigator() {
           }} />
           <Stack.Screen name="badge/[code]" options={{ presentation: "modal" }} />
           <Stack.Screen name="store" options={{ ...header, presentation: "modal", title: "AI credits" }} />
-          <Stack.Screen name="subscription" options={{ presentation: Platform.OS === "ios" ? "modal" : "fullScreenModal" }} />
+          <Stack.Protected guard={env.enablePurchases}>
+            <Stack.Screen name="subscription" options={{ presentation: Platform.OS === "ios" ? "modal" : "fullScreenModal" }} />
+          </Stack.Protected>
           <Stack.Screen name="settings" options={{ ...header, title: "Settings" }} />
           <Stack.Screen name="profile/edit" options={{ ...header, title: "Personal info" }} />
           <Stack.Screen name="share" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom" }} />

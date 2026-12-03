@@ -14,7 +14,7 @@
     "production": {
       "autoIncrement": true,
       "channel": "production",
-      "env": { "APP_VARIANT": "production" }
+      "env": { "APP_VARIANT": "production", "EXPO_PUBLIC_ENABLE_PURCHASES": "false" }
     }
   },
   "submit": { "production": {} }
