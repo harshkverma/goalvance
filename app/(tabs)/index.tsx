@@ -1,70 +1,57 @@
 // Goals: overview (today ring, streak, 7-day activity) + collapsible In Progress / Completed sections.
 import { useMemo } from "react";
-import { RefreshControl, View } from "react-native";
+import { Alert, Pressable, RefreshControl, View } from "react-native";
 import { router } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Image } from "expo-image";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, { FadeInDown, FadeOut, LinearTransition } from "react-native-reanimated";
-import { groupByGoal, useAllMilestones } from "@/api/milestones";
 import { usePrefs } from "@/stores/prefs";
 import { useTheme } from "@/theme/ThemeProvider";
-import { useGoals, useLogCheckIn, useRecentCheckIns } from "@/api/goals";
+import { useGoals, useRecentCheckIns } from "@/api/goals";
 import { useProfile } from "@/api/account";
 import { usePlan } from "@/api/plan";
 import { localDateString } from "@/domain/dates";
-import { periodTotal } from "@/domain/progress";
-import { weekActivity } from "@/domain/insights";
-import { quickAmountsFor } from "@/domain/templates";
+import { useDailyBriefing } from "@/api/briefing";
+import { addGoalToCalendar } from "@/lib/calendar";
+import { buildBriefing } from "@/domain/briefing";
 import { GoalRow } from "@/components/GoalRow";
-import { ProgressRing, shade } from "@/components/progress";
+import { shade } from "@/components/progress";
 import { Button, IconButton, PressableScale, Screen, Text } from "@/components/ui";
 import type { Goal } from "@/types/models";
 
-const WEEKDAY = ["S", "M", "T", "W", "T", "F", "S"];
 
 export default function Goals() {
   const t = useTheme();
   const today = localDateString();
+  const daily = useDailyBriefing(today);
   const goals = useGoals();
   const recent = useRecentCheckIns();
   const { data: profile, refetch: refetchProfile } = useProfile();
   const { refetch: refetchPlan } = usePlan();
-  const log = useLogCheckIn();
-  const { data: allMilestones = [] } = useAllMilestones();
-  const byGoal = useMemo(() => groupByGoal(allMilestones), [allMilestones]);
   const collapsed = usePrefs((s) => s.collapsed);
   const toggle = usePrefs((s) => s.toggleSection);
 
   const all = goals.data ?? [];
   const logs = recent.data ?? [];
 
-  const { inProgress, completed, doneToday, dueToday, week } = useMemo(() => {
+  const { inProgress, completed } = useMemo(() => {
     const inProgress = all.filter((g) => g.status === "active" || g.status === "paused")
       .sort((a, b) => (a.status === b.status ? 0 : a.status === "active" ? -1 : 1));
     const completed = all.filter((g) => g.status === "completed")
       .sort((a, b) => (b.completed_at ?? "").localeCompare(a.completed_at ?? ""));
-    const due = inProgress.filter((g) => g.kind === "habit" && g.status === "active");
-    const done = due.filter((g) =>
-      periodTotal(logs.filter((c) => c.goal_id === g.id), g.period!, today) >= Number(g.period_target));
-    const week = weekActivity(inProgress.filter((g) => g.status === "active").map((g) => g.id), logs, today);
-    return { inProgress, completed, doneToday: done.length, dueToday: due.length, week };
-  }, [all, logs, today]);
-
-  const quickLog = (goal: Goal) => {
-    const amounts = quickAmountsFor(goal);
-    const done = periodTotal(logs.filter((c) => c.goal_id === goal.id), goal.period!, today);
-    if (amounts.length === 1 && done < Number(goal.period_target)) log.mutate({ goal, amount: amounts[0]! });
-    else router.push(`/log/${goal.id}`);
-  };
+    return { inProgress, completed };
+  }, [all]);
+  const briefing = useMemo(() => buildBriefing(all, logs, today), [all, logs, today]);
+  const review = () => router.push({ pathname: "/coach", params: { prompt: "Review my active goals and recent progress. Give me up to three realistic priorities, one practical next step for each, and a lighter fallback if I am busy. Do not change my goals unless I ask." } });
 
   const newGoal = () => router.push("/goal/new");
 
   const refreshing = goals.isRefetching || recent.isRefetching;
-  const onRefresh = () => { goals.refetch(); recent.refetch(); refetchProfile(); refetchPlan(); };
+  const onRefresh = () => { goals.refetch(); recent.refetch(); refetchProfile(); refetchPlan(); daily.refetch(); };
   const row = (g: Goal, i: number) => (
     <Animated.View key={g.id} entering={FadeInDown.delay(Math.min(i, 8) * 50)} exiting={FadeOut.duration(150)} layout={LinearTransition.springify().damping(18)}>
-      <GoalRow goal={g} milestones={byGoal.get(g.id) ?? []} recent={logs} today={today} onQuickLog={quickLog} />
+      <GoalRow goal={g} recent={logs} today={today} />
     </Animated.View>
   );
   const firstName = profile?.display_name?.split(" ")[0];
@@ -79,7 +66,7 @@ export default function Goals() {
           <Text variant="caption" color="muted">
             {new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}
           </Text>
-          <Text variant="title">{firstName ? `Hi, ${firstName}` : "Your goals"}</Text>
+          <Text variant="title">{firstName ? `Welcome, ${firstName}` : "Your goals"}</Text>
         </View>
         <IconButton icon="add" label="Create a goal manually" onPress={newGoal} />
         <PressableScale onPress={() => router.push("/profile")} accessibilityLabel="Profile">
@@ -91,56 +78,51 @@ export default function Goals() {
         </PressableScale>
       </View>
 
-      {/* Overview */}
-      {hasAny && (
-        <Animated.View entering={FadeInDown.duration(450)}>
-          <LinearGradient
-            colors={t.dark ? [shade(t.colors.primary, 0.45), shade(t.colors.primary, 0.65)] : [t.colors.primary, shade(t.colors.primary, 0.3)]}
-            start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }}
-            style={{ borderRadius: 28, padding: 20, gap: 18 }}
-          >
-            <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
-              <ProgressRing value={dueToday ? doneToday / dueToday : 0} size={78} stroke={8} color="#FFFFFF">
-                <Text variant="headline" color="white">{doneToday}/{dueToday}</Text>
-              </ProgressRing>
-              <View style={{ flex: 1, gap: 4 }}>
-                <Text variant="micro" color="rgba(255,255,255,0.7)">TODAY</Text>
-                <Text variant="headline" color="white">
-                  {dueToday === 0 ? "No habits due" : doneToday === dueToday ? "All habits done 🎉" : `${dueToday - doneToday} habit${dueToday - doneToday === 1 ? "" : "s"} to go`}
-                </Text>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 5 }}>
-                  <Ionicons name="flame" size={16} color="#FFC56B" />
-                  <Text variant="caption" color="white">
-                    {profile?.activity_streak ?? 0}-day streak · best {profile?.best_activity_streak ?? 0}
-                  </Text>
-                </View>
-              </View>
+      {/* Free daily briefing, based on real tracking data rather than a model call. */}
+      {hasAny && !goals.isLoading && !recent.isLoading && !recent.isError && !goals.isError && (
+        <>
+          <LinearGradient colors={t.dark ? [shade(t.colors.primary, 0.45), shade(t.colors.primary, 0.65)] : [t.colors.primary, shade(t.colors.primary, 0.3)]}
+            style={{ borderRadius: 22, padding: 18, gap: 12 }}>
+            <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+              <Ionicons name="sparkles" size={20} color="#FFFFFF" />
+              <Text variant="bodyStrong" color="white">Your daily briefing</Text>
             </View>
-            <View>
-              <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", height: 64 }}>
-                {week.map((d) => {
-                  const isToday = d.date === today;
-                  return (
-                    <View key={d.date} style={{ flex: 1, alignItems: "center" }}
-                      accessibilityLabel={`${d.date}: ${Math.round(d.value * 100)}% of goals active`}>
-                      <View style={{ width: 22, height: 56, borderRadius: 11, backgroundColor: "rgba(255,255,255,0.16)", justifyContent: "flex-end", overflow: "hidden" }}>
-                        <View style={{ height: `${Math.max(d.value * 100, d.value ? 14 : 0)}%`, borderRadius: 11,
-                          backgroundColor: isToday ? "#FFFFFF" : "rgba(255,255,255,0.65)" }} />
-                      </View>
-                    </View>
-                  );
-                })}
-              </View>
-              <View style={{ flexDirection: "row", marginTop: 6 }}>
-                {week.map((d) => (
-                  <Text key={d.date} variant="micro" align="center" style={{ flex: 1 }}
-                    color={d.date === today ? "#FFFFFF" : "rgba(255,255,255,0.6)"}>{WEEKDAY[d.weekday]}</Text>
-                ))}
-              </View>
-            </View>
+            <Text variant="headline" color="white">{briefing.remaining ? "Make progress at your pace." : "Take a moment to appreciate your progress."}</Text>
+            <Text variant="caption" color="white">{briefing.habits ? `${briefing.met} of ${briefing.habits} current habit targets met. ` : ""}{briefing.remaining ? "Focus on one useful step at a time." : "No outstanding tracked targets right now."}</Text>
+            <PressableScale onPress={review} accessibilityRole="button" accessibilityLabel="Review my plan with coach, sending costs one credit" style={{ flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 6 }}>
+              <Text variant="bodyStrong" color="white">Review my plan</Text><Ionicons name="arrow-forward" size={18} color="#FFFFFF" />
+            </PressableScale>
+            <Text variant="micro" color="rgba(255,255,255,0.85)">Briefing is free · Sending a coach message uses 1 credit</Text>
+            {daily.data?.enabled && daily.data.summary && <View style={{ gap: 6 }}><Text variant="bodyStrong" color="white">AI planning note</Text><Text color="white">{daily.data.summary}</Text><Text variant="micro" color="white">Prepared earlier today; live progress is shown below.</Text></View>}
+            {daily.data?.enabled && !daily.data.summary && <Text variant="micro" color="white">Your automatic AI note will appear when ready. Live priorities remain available.</Text>}
+            {daily.data && !daily.data.enabled && <Pressable onPress={() => Alert.alert("Automatic AI briefings", "Allow Goalvance to send active goal titles, saved actions and recent progress to its AI provider once daily to prepare a planning note. No message credits are used. You can turn this off in Settings.", [{ text: "Not now", style: "cancel" }, { text: "Enable", onPress: () => daily.toggle.mutate(true, { onError: () => Alert.alert("Could not enable", "Please try again.") }) }])}><Text variant="caption" color="white">Enable automatic AI briefings</Text></Pressable>}
+
           </LinearGradient>
-        </Animated.View>
+          {!!briefing.priorities.length && <View style={{ gap: 9 }}>
+            <Text variant="headline">Suggested priorities</Text>
+            <Text variant="caption" color="muted">Choose what fits your day. These are suggestions, not obligations.</Text>
+            {briefing.priorities.map(({ goal, detail, action }) => <View key={goal.id} style={{ borderRadius: 16, backgroundColor: t.colors.surface, borderWidth: 1, borderColor: t.colors.border, padding: 12, gap: 8 }}>
+              <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+                <Pressable onPress={() => router.push(`/goal/${goal.id}`)} accessibilityRole="button" style={{ flex: 1, flexDirection: "row", alignItems: "center", gap: 8 }}>
+                  <Ionicons name="flag-outline" size={20} color={t.colors.primary} />
+                  <Text variant="bodyStrong" numberOfLines={2} style={{ flex: 1 }}>{goal.title}</Text>
+                </Pressable>
+                <IconButton icon="calendar-outline" label={`Schedule ${goal.title}`} onPress={() => void addGoalToCalendar(goal, action)} />
+                <IconButton icon="add" label={`Log progress for ${goal.title}`} onPress={() => router.push(`/log/${goal.id}`)} />
+              </View>
+              <Text variant="caption" color="muted">{detail}</Text>
+              {action && <Text variant="caption" numberOfLines={3}>Plan suggestion: {action}</Text>}
+            </View>)}
+          </View>}
+          <View style={{ backgroundColor: t.colors.surface, borderRadius: 18, padding: 15, gap: 8 }}>
+            <Text variant="bodyStrong">Weekly activity</Text>
+            <Text variant="headline">{briefing.activeDays} of 7 days active</Text>
+            <View style={{ height: 6, borderRadius: 3, backgroundColor: t.colors.surfaceAlt, overflow: "hidden" }}><View style={{ height: 6, width: `${briefing.activeDays / 7 * 100}%`, backgroundColor: t.colors.primary }} /></View>
+            <Text variant="caption" color="muted">Previous 7 days: {briefing.previousDays} active. Rest days are part of a sustainable routine.</Text>
+          </View>
+        </>
       )}
+      {(goals.isError || recent.isError) && <View style={{ gap: 8 }}><Text color="muted">Some progress could not be loaded. Try refreshing.</Text><Button title="Refresh" variant="secondary" onPress={onRefresh} /></View>}
 
       {goals.isLoading ? <Skeleton /> : !hasAny ? <FirstRun /> : (
         <>

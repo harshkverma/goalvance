@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, type ReactNode } from "react";
 import { useColorScheme } from "react-native";
 import * as SystemUI from "expo-system-ui";
-import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider } from "@react-navigation/native";
+import { DarkTheme, DefaultTheme, ThemeProvider as NavThemeProvider } from "expo-router/react-navigation";
 import { darkColors, lightColors, radius, shadow, spacing, typography, type ColorScheme } from "./tokens";
 import { usePrefs } from "@/stores/prefs";
 

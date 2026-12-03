@@ -10,7 +10,7 @@ import {
 import { type InputItem, OpenAIError, runAgent } from "../_shared/openai.ts";
 
 const COST_PER_MESSAGE = 1;
-const HISTORY_LIMIT = 16;          // prior messages sent as context
+const HISTORY_LIMIT = 40;          // prior messages sent as context
 const MAX_MESSAGE_CHARS = 2000;
 const RATE_LIMIT_PER_MINUTE = 8;
 
@@ -55,13 +55,19 @@ Deno.serve(handler(async (req) => {
 
   try {
     // --- Context -------------------------------------------------------------
-    const [{ data: profile }, { data: goals }, { data: history }, { data: plan }] = await Promise.all([
+    const [{ data: profile }, { data: goals }, { data: history, error: historyError }, { data: plan }] = await Promise.all([
       db.from("profiles").select("display_name,timezone,interests").eq("id", user.id).single(),
       db.from("goals").select(`${GOAL_COLUMNS},goal_milestones(title,metric,target_value,reached_at,due_date,position)`)
         .in("status", ["active", "paused"]).order("created_at"),
-      db.from("chat_messages").select("role,content").order("created_at", { ascending: false }).limit(HISTORY_LIMIT),
+      db.from("chat_messages").select("role,content,created_at,id").eq("user_id", user.id)
+        .order("created_at", { ascending: false }).order("role", { ascending: true }).order("id", { ascending: false }).limit(HISTORY_LIMIT),
       db.rpc("get_plan_status"),
     ]);
+    if (historyError) {
+      console.error("Coach history read failed", historyError.code, historyError.message);
+      throw new HttpError(503, "coach_history_unavailable");
+    }
+    console.info("Coach history loaded", { messages: history?.length ?? 0 });
     const tz = profile?.timezone ?? "UTC";
     const now = new Date();
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: tz }).format(now); // YYYY-MM-DD
@@ -130,7 +136,7 @@ Deno.serve(handler(async (req) => {
 
     const result = await runAgent({
       apiKey: requireEnv("OPENAI_API_KEY"),
-      model: Deno.env.get("OPENAI_MODEL") ?? "gpt-6-luna",
+      model: Deno.env.get("OPENAI_MODEL") ?? "gpt-4.1-mini",
       instructions: buildSystemPrompt({
         name: profile?.display_name ?? null, today, weekday, goals: (goals ?? []).map(toSummary),
         plan: plan ? { isPlus: plan.is_plus, goalLimit: plan.goal_limit, activeGoals: plan.active_goals } : undefined,
@@ -144,20 +150,43 @@ Deno.serve(handler(async (req) => {
 
     await admin.rpc("record_ai_usage", { p_input: result.usage.input_tokens, p_output: result.usage.output_tokens });
 
-    const reply = result.text ||
+    let reply = result.text ||
       (actions.length ? "Done! You can see it on your Goals page." : "Sorry, I couldn't come up with a reply. Try again?");
 
-    await admin.from("chat_messages").insert([
-      { user_id: user.id, role: "user", content: message },
-      {
-        user_id: user.id, role: "assistant", content: reply.slice(0, 8000),
-        meta: {
-          actions: actions.map((a) => ({ type: a.type, goal_id: (a.goal as { id: string })?.id })),
-          usage: result.usage, request_id: requestId,
-        },
-      },
-    ]);
+    const savedAt = Date.now();
 
+    const { error: saveError } = await admin
+      .from("chat_messages")
+      .insert([
+        {
+          user_id: user.id,
+          role: "user",
+          content: message,
+          created_at: new Date(savedAt).toISOString(),
+          meta: {},
+        },
+        {
+          user_id: user.id,
+          role: "assistant",
+          content: reply.slice(0, 8000),
+          created_at: new Date(savedAt + 1).toISOString(),
+          meta: {
+            actions: actions.map((a) => ({
+              type: a.type,
+              goal_id: (a.goal as { id: string })?.id,
+            })),
+            usage: result.usage,
+            request_id: requestId,
+          },
+        },
+      ]);
+
+    if (saveError) {
+      console.error("Coach history write failed", saveError.code, saveError.message);
+      // If tools already changed data, do not invite a blind retry of the same action.
+      if (!actions.length) throw new HttpError(503, "coach_history_unavailable");
+      reply += "\nYour goal changes were saved, but this chat could not be saved. Check your Goals page before retrying.";
+    }
     const { data: balance } = await db.rpc("get_credit_balance");
     return json({ reply, actions, credits: balance });
   } catch (err) {

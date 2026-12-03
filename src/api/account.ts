@@ -3,9 +3,10 @@ import { invokeFunction, supabase } from "@/lib/supabase";
 import { qk } from "@/lib/queryClient";
 import type { BadgeDefinition, CreditBalance, Profile, UserBadge } from "@/types/models";
 
-export function useProfile() {
+export function useProfile(enabled = true) {
   return useQuery({
     queryKey: qk.profile,
+    enabled,
     queryFn: async () => {
       const { data, error } = await supabase.from("profiles").select("*").single();
       if (error) throw error;

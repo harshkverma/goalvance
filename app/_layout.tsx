@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Platform } from "react-native";
+import { ActivityIndicator, Platform, View } from "react-native";
 import { router, Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
@@ -47,7 +47,7 @@ function RootNavigator() {
   const t = useTheme();
   const { session, loading } = useAuth();
   const signedIn = !!session;
-  const profile = useProfile();
+  const profile = useProfile(signedIn);
   // Profile is only fetched with a session; on error we don't block the app behind onboarding.
   const profileReady = !signedIn || profile.isSuccess || profile.isError;
   const onboarded = profile.data?.onboarded ?? true;
@@ -55,7 +55,9 @@ function RootNavigator() {
   useEffect(() => { if (!loading && profileReady) SplashScreen.hideAsync(); }, [loading, profileReady]);
   useNotificationDeepLinks();
 
-  if (loading || !profileReady) return null;
+  const waiting = loading || !profileReady;
+  // Keep the navigator mounted while the session/profile resolves.
+  const phase = waiting ? "sign-in" : !signedIn ? "sign-in" : onboarded ? "app" : "onboarding";
 
   const header = {
     headerShown: true,
@@ -67,13 +69,13 @@ function RootNavigator() {
   return (
     <>
       <StatusBar style={t.dark ? "light" : "dark"} />
-      <Stack screenOptions={{
+      <Stack key={phase} screenOptions={{
         headerShown: false,
         contentStyle: { backgroundColor: t.colors.background },
         headerTintColor: t.colors.text,
         headerStyle: { backgroundColor: t.colors.background },
       }}>
-        <Stack.Protected guard={signedIn && onboarded}>
+        <Stack.Protected guard={phase === "app"}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen name="coach" options={{ presentation: Platform.OS === "ios" ? "modal" : "fullScreenModal", animation: "slide_from_bottom" }} />
           <Stack.Screen name="goal/[id]" options={{ ...header, title: "" }} />
@@ -88,15 +90,20 @@ function RootNavigator() {
           <Stack.Screen name="profile/edit" options={{ ...header, title: "Personal info" }} />
           <Stack.Screen name="share" options={{ presentation: "fullScreenModal", animation: "fade_from_bottom" }} />
         </Stack.Protected>
-        <Stack.Protected guard={signedIn && !onboarded}>
+        <Stack.Protected guard={phase === "onboarding"}>
           <Stack.Screen name="onboarding" options={{ gestureEnabled: false }} />
         </Stack.Protected>
-        <Stack.Protected guard={!signedIn}>
+        <Stack.Protected guard={phase === "sign-in"}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
         <Stack.Screen name="auth/callback" />
       </Stack>
-      {signedIn && <SignedInHosts />}
+      {!waiting && signedIn && <SignedInHosts />}
+      {waiting && (
+        <View accessibilityLabel="Loading Goalvance" style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0, backgroundColor: t.colors.background, alignItems: "center", justifyContent: "center" }}>
+          <ActivityIndicator size="large" color={t.colors.primary} />
+        </View>
+      )}
       <ToastHost />
     </>
   );

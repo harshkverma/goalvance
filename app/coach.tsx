@@ -1,3 +1,4 @@
+import type { ComponentRef } from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, Alert, FlatList, KeyboardAvoidingView, Platform, TextInput, View } from "react-native";
 import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
@@ -67,7 +68,7 @@ export default function Coach() {
       throw new Error("Couldn't reach your coach. Tap to try again.");
     }
   };
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<ComponentRef<typeof TextInput>>(null);
 
   const messages = useMemo(() => history.data?.pages.flat() ?? [], [history.data]);
   const goalsById = useMemo(() => new Map((goals ?? []).map((g) => [g.id, g])), [goals]);
@@ -80,10 +81,11 @@ export default function Coach() {
     send.mutate(msg, {
       onError: (e) => {
         setText(msg);
+        if (__DEV__) console.warn("Coach request failed:", e instanceof ApiError ? `${e.status} ${e.code}` : (e as Error).message);
         if (e instanceof ApiError && e.code === "insufficient_credits") outOfCredits();
         else if (e instanceof ApiError && e.code === "rate_limited") Alert.alert("Slow down a little", "Give it a few seconds and try again.");
         else if (e instanceof ApiError && e.code === "ai_paused") Alert.alert("Your coach is taking a short break", "AI is temporarily paused. Your goals and tracking work as normal. Please try again later.");
-        else Alert.alert("Coach is unavailable", "Your credit was refunded. Please try again in a moment.");
+        else Alert.alert("Coach is unavailable", "Please try again in a moment. Check your credit balance before retrying.");
       },
     });
   };
@@ -132,7 +134,7 @@ export default function Coach() {
             keyExtractor={(m) => m.id}
             contentContainerStyle={{ padding: 16, gap: 10 }}
             onEndReached={() => history.hasNextPage && history.fetchNextPage()}
-            ListHeaderComponent={send.isPending ? <TypingBubble /> : null}
+            ListHeaderComponent={send.isPending ? <TypingBubble /> : undefined}
             renderItem={({ item }) => <Bubble message={item} goalsById={goalsById} />}
             keyboardDismissMode="interactive"
           />

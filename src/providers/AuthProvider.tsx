@@ -16,7 +16,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       setState({ session, loading: false });
-      if (event === "SIGNED_IN" && session) onSignedIn(session.user.id);
+      if (event === "SIGNED_IN" && session) {
+        setTimeout(() => {
+          onSignedIn(session.user.id).catch((error) => {
+            console.warn("Post-login setup failed:", error);
+          });
+        }, 0);
+      }
       if (event === "SIGNED_OUT") {
         queryClient.clear();
         resetPurchases();

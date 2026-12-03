@@ -1,15 +1,15 @@
-import { useMemo } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ActionSheetIOS, Alert, Platform, View } from "react-native";
 import { router, Stack, useLocalSearchParams } from "expo-router";
 import { Ionicons } from "@expo/vector-icons";
+import { addGoalToCalendar } from "@/lib/calendar";
 import { useTheme } from "@/theme/ThemeProvider";
-import { useCheckIns, useDeleteCheckIn, useDeleteGoal, useGoal, useLogCheckIn, useUpdateGoal } from "@/api/goals";
+import { useCheckIns, useDeleteCheckIn, useDeleteGoal, useGoal, useUpdateGoal } from "@/api/goals";
 import { useBadgeDefinitions } from "@/api/account";
 import { localDateString, periodNoun, plural } from "@/domain/dates";
 import {
-  currentValue, dailyTotals, formatAmount, humanizeUntil, nextStreakBadge, periodProgress, periodTotal, projectTarget, targetProgress,
+  currentValue, dailyTotals, formatAmount, nextStreakBadge, periodProgress, periodTotal, projectTarget, targetProgress,
 } from "@/domain/progress";
-import { quickAmountsFor } from "@/domain/templates";
 import { bestWeekday, completionRate, periodSeries, shieldOpportunity } from "@/domain/insights";
 import { useApplyShield, useIsPlus, usePlan, useShields } from "@/api/plan";
 import { toast } from "@/stores/toast";
@@ -30,7 +30,6 @@ export default function GoalDetail() {
   const { data: goal } = useGoal(id);
   const { data: checkIns = [] } = useCheckIns(id);
   const { data: defs = [] } = useBadgeDefinitions();
-  const log = useLogCheckIn();
   const update = useUpdateGoal(id);
   const del = useDeleteGoal();
   const delCheckIn = useDeleteCheckIn(id);
@@ -81,7 +80,7 @@ export default function GoalDetail() {
       <Screen edges={[]} contentStyle={{ paddingTop: 8 }}>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
           <PressableScale onPress={() => router.push({ pathname: "/goal/new", params: { id: goal.id } })} accessibilityLabel="Edit icon">
-            <GoalIcon goal={goal} size={64} />
+            <GoalIcon goal={goal} size={48} />
           </PressableScale>
           <View style={{ flex: 1 }}>
             <Text variant="title">{goal.title}</Text>
@@ -103,52 +102,52 @@ export default function GoalDetail() {
           </PressableScale>
         )}
 
-        <WhatWhenCard goal={goal} checkIns={checkIns} today={today} />
-
-        <MilestoneRoadmap goal={goal} milestones={milestones} today={today} />
+        {goal.status === "active" && (
+          <View style={{ gap: 8 }}>
+          <Button title="Log progress" icon="add-circle-outline" size="lg" onPress={() => router.push(`/log/${goal.id}`)} />
+          <Button title="Schedule focus time" variant="secondary" icon="calendar-outline" onPress={() => void addGoalToCalendar(goal, goal.plan?.actions?.[0])} />
+          </View>
+        )}
 
         {goal.kind === "target" ? <TargetHero goal={goal} checkIns={checkIns} today={today} color={color} />
           : <HabitHero goal={goal} checkIns={checkIns} today={today} color={color} />}
 
         <ShieldCard goal={goal} checkIns={checkIns} shielded={shields.map((x) => x.period_ix)} today={today} />
 
-        {goal.period && (
-          <StreakCard goal={goal} next={nextStreakBadge(defs, goal.period, goal.current_streak)} />
-        )}
-
-        {goal.status !== "completed" && goal.status !== "archived" && (
-          <View style={{ gap: 10 }}>
-            <SectionHeader title="Log progress" />
-            <View style={{ flexDirection: "row", gap: 10 }}>
-              {quickAmountsFor(goal).map((a) => (
-                <PressableScale key={a} onPress={() => log.mutate({ goal, amount: a })}
-                  accessibilityLabel={`Log ${formatAmount(a, goal.unit)}`}
-                  style={{ flex: 1, height: 52, borderRadius: 18, backgroundColor: color + "1F", alignItems: "center", justifyContent: "center" }}>
-                  <Text variant="bodyStrong" color={color}>+{formatAmount(a, goal.unit)}</Text>
-                </PressableScale>
-              ))}
-              <PressableScale onPress={() => router.push(`/log/${goal.id}`)} accessibilityLabel="Log a custom amount"
-                style={{ width: 52, height: 52, borderRadius: 18, backgroundColor: t.colors.surfaceAlt, alignItems: "center", justifyContent: "center" }}>
-                <Ionicons name="create-outline" size={20} color={t.colors.text} />
-              </PressableScale>
-            </View>
-          </View>
-        )}
-
-        <History goal={goal} checkIns={checkIns} today={today} color={color}
-          onDelete={(c) => Alert.alert("Remove this entry?", `${formatAmount(Number(c.amount), goal.unit)} on ${c.local_date}`, [
-            { text: "Cancel", style: "cancel" },
-            { text: "Remove", style: "destructive", onPress: () => delCheckIn.mutate(c.id) },
-          ])} />
-
-        <Insights goal={goal} checkIns={checkIns} today={today} color={color} />
-
-        <PlanSection goal={goal} />
+        <Expandable title="Milestones" subtitle={`${(milestones ?? []).filter(m => m.reached_at).length}/${(milestones ?? []).length} completed`}>
+          <MilestoneRoadmap goal={goal} milestones={milestones ?? []} today={today} />
+        </Expandable>
+        <Expandable title="Activity & streak" subtitle={`${checkIns.length} entries`}>
+          {goal.period && <StreakCard goal={goal} next={nextStreakBadge(defs, goal.period, goal.current_streak)} />}
+          <History goal={goal} checkIns={checkIns} today={today} color={color}
+            onDelete={(c) => Alert.alert("Remove this entry?", `${formatAmount(Number(c.amount), goal.unit)} on ${c.local_date}`, [
+              { text: "Cancel", style: "cancel" },
+              { text: "Remove", style: "destructive", onPress: () => delCheckIn.mutate(c.id) },
+            ])} />
+          <Insights goal={goal} checkIns={checkIns} today={today} color={color} />
+        </Expandable>
+        <Expandable title="Goal details & plan">
+          <WhatWhenCard goal={goal} checkIns={checkIns} today={today} />
+          <PlanSection goal={goal} />
+        </Expandable>
 
         {goal.status === "paused" && <Button title="Resume goal" onPress={() => update.mutate({ status: "active" })} />}
       </Screen>
     </>
   );
+}
+
+function Expandable({ title, subtitle, children }: { title: string; subtitle?: string; children: ReactNode }) {
+  const t = useTheme();
+  const [open, setOpen] = useState(false);
+  return <View style={{ gap: 10 }}>
+    <PressableScale onPress={() => setOpen(v => !v)} accessibilityRole="button" accessibilityState={{ expanded: open }}
+      style={{ flexDirection: "row", alignItems: "center", padding: 16, borderRadius: 18, backgroundColor: t.colors.surface, gap: 10 }}>
+      <View style={{ flex: 1, gap: 3 }}><Text variant="bodyStrong">{title}</Text>{subtitle && <Text variant="caption" color="muted">{subtitle}</Text>}</View>
+      <Ionicons name={open ? "chevron-up" : "chevron-down"} size={20} color={t.colors.textMuted} />
+    </PressableScale>
+    {open && <View style={{ gap: 12 }}>{children}</View>}
+  </View>;
 }
 
 function HabitHero({ goal, checkIns, today, color }: { goal: Goal; checkIns: CheckIn[]; today: string; color: string }) {
@@ -171,10 +170,8 @@ function HabitHero({ goal, checkIns, today, color }: { goal: Goal; checkIns: Che
 }
 
 function TargetHero({ goal, checkIns, today, color }: { goal: Goal; checkIns: CheckIn[]; today: string; color: string }) {
-  const t = useTheme();
   const pct = targetProgress(goal);
   const p = projectTarget(goal, checkIns, today);
-  const perMonth = (n: number) => formatAmount(Math.round(n * 30.44), goal.unit);
   return (
     <Card style={{ gap: 14 }}>
       <View style={{ flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" }}>
@@ -189,15 +186,7 @@ function TargetHero({ goal, checkIns, today, color }: { goal: Goal; checkIns: Ch
         <Text variant="caption" color="muted">Goal {formatAmount(Number(goal.target_value), goal.unit)}</Text>
         <Text variant="caption" color="muted">{formatAmount(p.remaining, goal.unit)} to go</Text>
       </View>
-      <View style={{ height: 1, backgroundColor: t.colors.border }} />
-      <View style={{ flexDirection: "row", gap: 12 }}>
-        <Fact icon="time-outline" label="Estimated"
-          value={goal.status === "completed" ? "Reached 🎉" : p.eta ? humanizeUntil(today, p.eta) : "—"}
-          sub={p.eta && goal.status !== "completed" ? new Date(p.eta).toLocaleDateString(undefined, { month: "short", year: "numeric" }) : "Log to estimate"} />
-        <Fact icon="trending-up-outline" label="Your pace" value={`${perMonth(p.dailyPace)}/mo`}
-          sub={p.requiredDailyPace != null && Number.isFinite(p.requiredDailyPace) ? `Need ${perMonth(p.requiredDailyPace)}/mo` : goal.deadline ? "Deadline passed" : "No deadline"}
-          warn={p.onTrack === false} />
-      </View>
+      {goal.deadline && <Text variant="caption" color="muted">Target date: {fmtDate(goal.deadline)}</Text>}
     </Card>
   );
 }

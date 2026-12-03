@@ -7,6 +7,8 @@ import { Ionicons } from "@expo/vector-icons";
 import { useTheme } from "@/theme/ThemeProvider";
 import { ACCENTS, darkColors, lightColors } from "@/theme/tokens";
 import { usePrefs, type ThemeMode } from "@/stores/prefs";
+import { useDailyBriefing } from "@/api/briefing";
+import { localDateString } from "@/domain/dates";
 import { useIsPlus } from "@/api/plan";
 import { useClearChat } from "@/api/coach";
 import { ensureNotificationPermission } from "@/lib/notifications";
@@ -20,6 +22,7 @@ export default function Settings() {
   const prefs = usePrefs();
   const isPlus = useIsPlus();
   const clear = useClearChat();
+  const daily = useDailyBriefing(localDateString());
 
   const toggleReminders = async (v: boolean) => {
     if (v && !(await ensureNotificationPermission())) {
@@ -83,6 +86,14 @@ export default function Settings() {
           </View>
           <Row icon="notifications-outline" label="Goal reminders"
             right={<Switch value={prefs.remindersEnabled} onValueChange={toggleReminders} trackColor={{ true: t.colors.primary }} />} />
+          <Row icon="trophy-outline" label="Goal and milestone achievements"
+            right={<Switch value={prefs.achievementNotifications} onValueChange={async (v) => {
+              if (v && !(await ensureNotificationPermission())) {
+                Alert.alert("Notifications are off", "Enable notifications in device Settings to receive achievement alerts.");
+                return;
+              }
+              prefs.setAchievementNotifications(v);
+            }} trackColor={{ true: t.colors.primary }} />} />
           <Row icon="options-outline" label="System notification settings" onPress={() => Linking.openSettings()} last />
         </Group>
         <Text variant="caption" color="subtle" style={{ marginTop: -8, marginHorizontal: 4 }}>
@@ -95,6 +106,10 @@ export default function Settings() {
         </Group>
 
         <Group title="AI coach">
+          <Row icon="sparkles-outline" label="Automatic AI briefings" right={<Switch disabled={!daily.data || daily.toggle.isPending} value={daily.data?.enabled ?? false} onValueChange={(v) => {
+            const update = () => daily.toggle.mutate(v, { onError: () => Alert.alert("Could not update", "Please try again.") });
+            if (v) Alert.alert("Automatic AI briefings", "Active goal titles, saved actions and recent progress are sent to our AI provider once daily to prepare your note. No message credits are used.", [{ text: "Cancel", style: "cancel" }, { text: "Enable", onPress: update }]); else update();
+          }} trackColor={{ true: t.colors.primary }} />} />
           <Row icon="chatbubbles-outline" label="Clear chat history" destructive last
             onPress={() => Alert.alert("Clear chat history?", "Your goals and progress stay.", [
               { text: "Cancel", style: "cancel" },

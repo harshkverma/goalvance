@@ -30,10 +30,18 @@ export default function Store() {
 
   const waitForCredit = useCallback(async () => {
     setCrediting(true);
-    const fresh = await poll(credits?.total ?? 0);
-    setCrediting(false);
-    if (fresh) haptics.success();
-    else refetch();
+    try {
+      const fresh = await poll(credits?.total ?? 0);
+      if (fresh) haptics.success();
+      else {
+        await refetch();
+        Alert.alert("Reward pending", "Credits are added after server verification. Test ads may not send a verified reward. Check your balance again later.");
+      }
+    } catch (e) {
+      Alert.alert("Balance unavailable", "Could not refresh your credits. Please check again later.");
+    } finally {
+      setCrediting(false);
+    }
   }, [credits?.total]);
 
   const ad = useRewardedAd(userId, waitForCredit);
@@ -91,7 +99,7 @@ export default function Store() {
         <Button
           title={ad.status === "loading" ? "Loading" : ad.status === "error" ? "Retry" : "Watch"}
           size="sm" variant="secondary"
-          disabled={adsLeft <= 0 || ad.status === "loading" || ad.status === "showing"}
+          disabled={crediting || adsLeft <= 0 || ad.status === "loading" || ad.status === "showing"}
           onPress={() => (ad.status === "error" ? ad.retry() : ad.show())}
         />
       </Card>}

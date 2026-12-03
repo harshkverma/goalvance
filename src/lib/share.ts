@@ -1,3 +1,4 @@
+import type { ComponentRef } from "react";
 // Captures a share card and sends it to a specific app (Instagram/Facebook Stories, WhatsApp)
 // or the system share sheet; can also save it to Photos.
 import type { RefObject } from "react";
@@ -11,7 +12,7 @@ import { env } from "./env";
 export type Target = "instagram" | "whatsapp" | "facebook" | "more";
 
 /** 1080x1920 PNG regardless of device density. */
-export async function captureCard(ref: RefObject<View | null>): Promise<string> {
+export async function captureCard(ref: RefObject<ComponentRef<typeof View> | null>): Promise<string> {
   const scale = 1080 / CARD_W;
   return captureRef(ref, {
     format: "png", quality: 1, result: "tmpfile",

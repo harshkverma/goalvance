@@ -15,7 +15,6 @@ const config: ExpoConfig = {
   orientation: "portrait",
   icon: "./assets/icon.png",
   userInterfaceStyle: "automatic",          // enables light/dark/system
-  newArchEnabled: true,
   ios: {
     bundleIdentifier: IS_PROD ? "com.goalvance.app" : "com.goalvance.app.dev",
     supportsTablet: true,
@@ -31,7 +30,6 @@ const config: ExpoConfig = {
   android: {
     package: IS_PROD ? "com.goalvance.app" : "com.goalvance.app.dev",
     adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#5B5BF7" },
-    edgeToEdgeEnabled: true,
     permissions: ["POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM"],
   },
   plugins: [
@@ -69,7 +67,7 @@ const config: ExpoConfig = {
           "This lets us show you more relevant ads when you choose to watch one for free AI credits.",
       },
     ],
-    ["expo-build-properties", { ios: { deploymentTarget: "16.0" } }],
+    ["expo-build-properties", { ios: { deploymentTarget: "16.4" } }],
   ],
   experiments: { typedRoutes: true },
   extra: {

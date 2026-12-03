@@ -1,3 +1,4 @@
+import type { ComponentRef } from "react";
 // Share Studio: live preview of a story card, theme picker, and one-tap sharing to
 // Instagram Stories, WhatsApp, Facebook Stories, or anywhere else; plus Save to Photos.
 // Params: type=streak|completed&goalId=… | type=milestone&goalId=…&milestoneId=… | type=badge&code=…[&goalId=…]
@@ -6,7 +7,7 @@ import { ActivityIndicator, ScrollView, useWindowDimensions, View } from "react-
 import { router, useLocalSearchParams } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Ionicons } from "@expo/vector-icons";
-import Animated, { FadeIn, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeIn } from "react-native-reanimated";
 import { useTheme } from "@/theme/ThemeProvider";
 import { useCheckIns, useGoal } from "@/api/goals";
 import { useBadgeDefinitions, useMyBadges, useProfile } from "@/api/account";
@@ -34,7 +35,8 @@ const TARGETS: { key: Target; label: string; icon: IconName; color: string }[] =
 export default function ShareStudio() {
   const t = useTheme();
   const insets = useSafeAreaInsets();
-  const { height, width } = useWindowDimensions();
+  const { width } = useWindowDimensions();
+  const [previewHeight, setPreviewHeight] = useState(0);
   const { type = "streak", goalId = "", code = "", milestoneId = "" } =
     useLocalSearchParams<{ type?: string; goalId?: string; code?: string; milestoneId?: string }>();
   const { data: milestones } = useGoalMilestones(goalId);
@@ -45,12 +47,12 @@ export default function ShareStudio() {
   const { data: profile } = useProfile();
   const [themeIx, setThemeIx] = useState(0);
   const [busy, setBusy] = useState<Target | "save" | null>(null);
-  const cardRef = useRef<View>(null);
+  const cardRef = useRef<ComponentRef<typeof View>>(null);
   const theme = SHARE_THEMES[themeIx]!;
   const today = localDateString();
 
   // Preview scale: fit the 9:16 card in the space above the controls.
-  const scale = Math.min((height - insets.top - insets.bottom - 300) / CARD_H, (width - 48) / CARD_W, 1);
+  const scale = Math.max(0, Math.min((previewHeight - 20) / CARD_H, (width - 48) / CARD_W, 1));
 
   const content = useMemo(() => {
     const userName = profile?.display_name;
@@ -95,6 +97,7 @@ export default function ShareStudio() {
   }, [type, code, goalId, milestoneId, milestones, goal, checkIns, defs, badges, profile, theme, today]);
 
   const run = async (target: Target | "save") => {
+    if (!content || busy || !cardRef.current) return;
     setBusy(target);
     haptics.light();
     try {
@@ -115,19 +118,19 @@ export default function ShareStudio() {
 
   return (
     <View style={{ flex: 1, backgroundColor: t.dark ? "#000" : "#0B0B12", paddingTop: insets.top + 8 }}>
-      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, gap: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 16, gap: 12, flexShrink: 0 }}>
         <IconButton icon="close" label="Close" onPress={() => router.back()} bg="rgba(255,255,255,0.12)" tint="#FFF" size={38} />
         <Text variant="headline" color="white" style={{ flex: 1 }} align="center">Share your progress</Text>
         <IconButton icon="download-outline" label="Save to Photos" onPress={() => run("save")} bg="rgba(255,255,255,0.12)" tint="#FFF" size={38} />
       </View>
 
       {/* Preview */}
-      <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        {content ? (
-          <Animated.View key={theme.key} entering={ZoomIn.springify().damping(16)}
+      <View onLayout={(event) => setPreviewHeight(event.nativeEvent.layout.height)} style={{ flex: 1, minHeight: 0, alignItems: "center", justifyContent: "center", overflow: "hidden" }}>
+        {content && scale > 0 ? (
+          <Animated.View key={theme.key}
             style={{ width: CARD_W * scale, height: CARD_H * scale, borderRadius: 36 * scale, overflow: "hidden",
               shadowColor: theme.glow, shadowOpacity: 0.5, shadowRadius: 40 }}>
-            <View style={{ width: CARD_W, height: CARD_H, transform: [{ scale }], transformOrigin: "top left" }}>
+            <View style={{ position: "absolute", top: 0, left: 0, width: CARD_W, height: CARD_H, transform: [{ scale }], transformOrigin: "top left" }}>
               {content.node}
             </View>
           </Animated.View>
@@ -135,7 +138,7 @@ export default function ShareStudio() {
       </View>
 
       {/* Themes */}
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 10, paddingHorizontal: 20, paddingVertical: 12 }}>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ flexGrow: 0, flexShrink: 0, height: 88 }} contentContainerStyle={{ flexGrow: 1, justifyContent: "center", alignItems: "center", gap: 10, paddingHorizontal: 16, paddingVertical: 8 }}>
         {SHARE_THEMES.map((th, i) => (
           <PressableScale key={th.key} onPress={() => setThemeIx(i)} accessibilityLabel={`${th.name} style`}
             style={{ alignItems: "center", gap: 6 }}>
@@ -152,7 +155,7 @@ export default function ShareStudio() {
 
       {/* Targets */}
       <Animated.View entering={FadeIn} style={{ flexDirection: "row", justifyContent: "space-around", paddingHorizontal: 16,
-        paddingTop: 6, paddingBottom: insets.bottom + 14 }}>
+        flexShrink: 0, paddingTop: 6, paddingBottom: insets.bottom + 14 }}>
         {TARGETS.map((x) => (
           <PressableScale key={x.key} onPress={() => run(x.key)} disabled={!content || !!busy} accessibilityLabel={`Share to ${x.label}`}
             style={{ alignItems: "center", gap: 8, width: 76 }}>

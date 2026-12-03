@@ -73,13 +73,15 @@ export function useResetData() {
         qc.invalidateQueries({ queryKey: key });
       }
       qc.removeQueries({ queryKey: ["check-ins"] });
+      qc.removeQueries({ queryKey: ["daily-briefing"] });
+      void qc.invalidateQueries({ queryKey: ["daily-briefing"] });
     },
   });
 }
 
 /** GDPR-style export: everything we store about the user, as a JSON file in the share sheet. */
 export async function exportMyData() {
-  const tables = ["profiles", "goals", "goal_milestones", "check_ins", "user_badges", "streak_shields", "chat_messages", "credit_ledger"] as const;
+  const tables = ["profiles", "goals", "goal_milestones", "check_ins", "user_badges", "streak_shields", "chat_messages", "credit_ledger", "briefing_preferences", "daily_briefings"] as const;
   const results = await Promise.all(tables.map((t) => supabase.from(t).select("*").limit(10000)));
   const data: Record<string, unknown> = { exported_at: new Date().toISOString(), app: "Goalvance" };
   tables.forEach((t, i) => { data[t] = results[i]!.data ?? []; });

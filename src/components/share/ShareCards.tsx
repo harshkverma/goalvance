@@ -1,3 +1,4 @@
+import type { ComponentRef } from "react";
 // Story-format (9:16) share cards. Rendered at 360x640 and captured at 1080x1920.
 // Designed to stop the scroll: deep gradient, glow, glass panels, a huge number,
 // and a QR footer so anyone who sees it can install Goalvance in one scan.
@@ -129,7 +130,7 @@ export type StreakCardProps = {
   unit: "day" | "week" | "month"; grid: boolean[]; userName?: string | null;
 };
 
-export const StreakShareCard = forwardRef<View, StreakCardProps>(function StreakShareCard(p, ref) {
+export const StreakShareCard = forwardRef<ComponentRef<typeof View>, StreakCardProps>(function StreakShareCard(p, ref) {
   return (
     <View ref={ref} collapsable={false}>
       <Frame theme={p.theme} glowAt={0.42}>
@@ -172,7 +173,7 @@ const CONFETTI = Array.from({ length: 24 }, (_, i) => ({
   y: 70 + ((i * 53) % 430), r: (i * 47) % 360, w: 5 + (i % 3) * 2, c: i % 4,
 }));
 
-export const CompletedShareCard = forwardRef<View, CompletedCardProps>(function CompletedShareCard(p, ref) {
+export const CompletedShareCard = forwardRef<ComponentRef<typeof View>, CompletedCardProps>(function CompletedShareCard(p, ref) {
   const colors = [p.theme.accent, "#FFD66B", "#FFFFFF", p.theme.glow];
   return (
     <View ref={ref} collapsable={false}>
@@ -210,7 +211,7 @@ export type BadgeCardProps = {
   theme: ShareTheme; name: string; description: string; tier: BadgeTier; icon: string; goalTitle?: string | null; userName?: string | null;
 };
 
-export const BadgeShareCard = forwardRef<View, BadgeCardProps>(function BadgeShareCard(p, ref) {
+export const BadgeShareCard = forwardRef<ComponentRef<typeof View>, BadgeCardProps>(function BadgeShareCard(p, ref) {
   const [a] = tierColors[p.tier];
   return (
     <View ref={ref} collapsable={false}>
@@ -235,7 +236,7 @@ export type MilestoneCardProps = {
   reward: string | null; target: string; userName?: string | null;
 };
 
-export const MilestoneShareCard = forwardRef<View, MilestoneCardProps>(function MilestoneShareCard(p, ref) {
+export const MilestoneShareCard = forwardRef<ComponentRef<typeof View>, MilestoneCardProps>(function MilestoneShareCard(p, ref) {
   return (
     <View ref={ref} collapsable={false}>
       <Frame theme={p.theme} glowAt={0.4}>

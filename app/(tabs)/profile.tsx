@@ -161,7 +161,7 @@ export default function ProfileScreen() {
       </Group>
 
       <Group title="Support & legal">
-        <Row icon="help-buoy-outline" label="Help & feedback" onPress={() => Linking.openURL(`mailto:${env.supportEmail}?subject=Goalvance%20feedback`)} />
+        <Row icon="help-buoy-outline" label="Help & feedback" onPress={() => { void Linking.openURL(`mailto:${env.supportEmail}?subject=Goalvance%20feedback`).catch(() => Alert.alert("Email support", `No email app is available on this device. Contact: ${env.supportEmail}`, [{ text: "OK" }, { text: "Share address", onPress: () => { void Share.share({ message: env.supportEmail }).catch(() => {}); } }])); }} />
         <Row icon="shield-checkmark-outline" label="Privacy Policy" onPress={() => Linking.openURL(env.privacyUrl)} />
         <Row icon="document-text-outline" label="Terms of Use" onPress={() => Linking.openURL(env.termsUrl)} last />
       </Group>

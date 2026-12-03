@@ -13,13 +13,14 @@ export const env = {
   revenueCatAndroid: process.env.EXPO_PUBLIC_REVENUECAT_ANDROID_KEY ?? "",
   admobRewardedIos: process.env.EXPO_PUBLIC_ADMOB_REWARDED_IOS ?? "",
   admobRewardedAndroid: process.env.EXPO_PUBLIC_ADMOB_REWARDED_ANDROID ?? "",
-  privacyUrl: process.env.EXPO_PUBLIC_PRIVACY_URL ?? "https://goalvance.app/privacy",
-  termsUrl: process.env.EXPO_PUBLIC_TERMS_URL ?? "https://goalvance.app/terms",
-  supportEmail: process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? "support@goalvance.app",
+  admobBannerIos: process.env.EXPO_PUBLIC_ADMOB_BANNER_IOS ?? "",
+  privacyUrl: process.env.EXPO_PUBLIC_PRIVACY_URL ?? "https://goalvance.co/privacy",
+  termsUrl: process.env.EXPO_PUBLIC_TERMS_URL ?? "https://goalvance.co/terms",
+  supportEmail: process.env.EXPO_PUBLIC_SUPPORT_EMAIL ?? "support@goalvance.co",
   appStoreId: process.env.EXPO_PUBLIC_APP_STORE_ID ?? "",
   playPackage: process.env.EXPO_PUBLIC_PLAY_PACKAGE ?? "com.goalvance.app",
   /** Link encoded in share-card QR codes: a smart landing page that redirects to the right store. */
-  shareUrl: process.env.EXPO_PUBLIC_SHARE_URL ?? "https://goalvance.app/get",
+  shareUrl: process.env.EXPO_PUBLIC_SHARE_URL ?? "https://goalvance.co",
   /** Meta app id (same as Facebook Login) — required for Instagram/Facebook Stories sharing. */
   facebookAppId: process.env.EXPO_PUBLIC_FACEBOOK_APP_ID ?? "",
 };

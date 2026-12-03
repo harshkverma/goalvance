@@ -1,5 +1,4 @@
 import { Platform, Pressable, StyleSheet, View } from "react-native";
-import type { BottomTabBarProps } from "@react-navigation/bottom-tabs";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
@@ -9,6 +8,12 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { haptics } from "@/lib/haptics";
 import { shade } from "./progress";
 import { PressableScale, Text, type IconName } from "./ui";
+import type { ComponentProps } from "react";
+import type { Tabs } from "expo-router";
+
+type TabBarProps = Parameters<
+  NonNullable<ComponentProps<typeof Tabs>["tabBar"]>
+>[0];
 
 const ITEMS: Record<string, { label: string; on: IconName; off: IconName }> = {
   index: { label: "Goals", on: "flag", off: "flag-outline" },
@@ -17,7 +22,7 @@ const ITEMS: Record<string, { label: string; on: IconName; off: IconName }> = {
 };
 
 /** Tab bar: Goals · (+ AI coach) · Badges · Profile. The + opens the coach modal. */
-export function TabBar({ state, navigation }: BottomTabBarProps) {
+export function TabBar({ state, emitter, navigateToTab }: TabBarProps) {
   const t = useTheme();
   const insets = useSafeAreaInsets();
   const bottom = Math.max(insets.bottom, 10);
@@ -35,8 +40,16 @@ export function TabBar({ state, navigation }: BottomTabBarProps) {
         accessibilityLabel={item.label}
         onPress={() => {
           haptics.tap();
-          const e = navigation.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-          if (!focused && !e.defaultPrevented) navigation.navigate(route.name);
+
+          const e = emitter.emit({
+            type: "tabPress",
+            target: route.key,
+            canPreventDefault: true,
+          });
+
+          if (!focused && !e.defaultPrevented) {
+            navigateToTab(route.key);
+          }
         }}
         style={{ flex: 1, alignItems: "center", justifyContent: "center", gap: 3, paddingTop: 10 }}
       >

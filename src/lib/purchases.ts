@@ -14,6 +14,11 @@ export function configurePurchases() {
   const apiKey = Platform.OS === "ios" ? env.revenueCatIos : env.revenueCatAndroid;
   if (!apiKey) return;
   if (__DEV__) Purchases.setLogLevel(LOG_LEVEL.WARN);
+  Purchases.setLogHandler((level, message) => {
+    if (__DEV__) {
+      console.log(`[RevenueCat][${level}] ${message}`);
+    }
+  });
   Purchases.configure({ apiKey });
   configured = true;
 }
@@ -28,7 +33,16 @@ export async function identifyPurchases(userId: string) {
 
 export async function resetPurchases() {
   if (!configured) return;
-  try { await Purchases.logOut(); } catch { /* already anonymous */ }
+
+  try {
+    if (!(await Purchases.isAnonymous())) {
+      await Purchases.logOut();
+    }
+  } catch (error) {
+    if (__DEV__) {
+      console.log("[RevenueCat] Logout failed:", error);
+    }
+  }
 }
 
 export type PlusPackages = { annual: PurchasesPackage | null; monthly: PurchasesPackage | null };

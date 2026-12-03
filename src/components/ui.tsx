@@ -1,3 +1,4 @@
+import type { ComponentRef } from "react";
 // Core design-system primitives: Text, Button, Card, Chip, IconButton, TextField, Screen, Segmented.
 import { forwardRef, type ReactNode } from "react";
 import {
@@ -142,7 +143,7 @@ export function Chip({ label, selected, onPress, icon, tint }:
 }
 
 // ---------- TextField ----------
-export const TextField = forwardRef<TextInput, TextInputProps & { label?: string; hint?: string; suffix?: string }>(
+export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextInputProps & { label?: string; hint?: string; suffix?: string }>(
   function TextField({ label, hint, suffix, style, ...rest }, ref) {
     const t = useTheme();
     return (

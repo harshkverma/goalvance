@@ -9,6 +9,8 @@ type Prefs = {
   /** Custom accent color (Plus). null = brand default. */
   accent: string | null;
   remindersEnabled: boolean;
+  achievementNotifications: boolean;
+  setAchievementNotifications: (v: boolean) => void;
   /** Daily "how did today go?" check-in notification. */
   dailyCheckIn: boolean;
   dailyCheckInTime: string; // "HH:MM"
@@ -38,6 +40,8 @@ export const usePrefs = create<Prefs>()(
       themeMode: "system",
       accent: null,
       remindersEnabled: true,
+      achievementNotifications: true,
+      setAchievementNotifications: (achievementNotifications) => set({ achievementNotifications }),
       dailyCheckIn: true,
       dailyCheckInTime: "20:00",
       haptics: true,
