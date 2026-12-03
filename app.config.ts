@@ -27,14 +27,21 @@ const GOOGLE_IOS_URL_SCHEME = env(
 );
 
 // Production configuration validation.
+// EAS reads this config once WITHOUT the expo.dev environment variables (to find the project ID
+// it needs to download them), then again with them. Validating on that first read would always
+// fail, so only validate on EAS build servers (EAS_BUILD=true) or when a value is actually provided.
+const ON_EAS_BUILDER = process.env.EAS_BUILD === "true";
+const shouldCheck = (k: string) => ON_EAS_BUILDER || process.env[k] !== undefined;
+
 if (IS_PROD) {
   if (
+    shouldCheck("EXPO_PUBLIC_ADMOB_APP_ID_IOS") && (
     !/^ca-app-pub-\d{16}~\d{10}$/.test(
       EXPO_PUBLIC_ADMOB_APP_ID_IOS
     ) ||
     EXPO_PUBLIC_ADMOB_APP_ID_IOS.startsWith(
       "ca-app-pub-3940256099942544"
-    )
+    ))
   ) {
     throw new Error(
       "A valid production EXPO_PUBLIC_ADMOB_APP_ID_IOS is required " +
@@ -44,10 +51,11 @@ if (IS_PROD) {
   }
 
   if (
+    shouldCheck("GOOGLE_IOS_URL_SCHEME") && (
     !GOOGLE_IOS_URL_SCHEME.startsWith(
       "com.googleusercontent.apps."
     ) ||
-    GOOGLE_IOS_URL_SCHEME.includes("REPLACE_ME")
+    GOOGLE_IOS_URL_SCHEME.includes("REPLACE_ME"))
   ) {
     throw new Error(
       "A valid production GOOGLE_IOS_URL_SCHEME is required (com.googleusercontent.apps.…). " +
