@@ -29,7 +29,11 @@ const config: ExpoConfig = {
   },
   android: {
     package: IS_PROD ? "com.goalvance.app" : "com.goalvance.app.dev",
-    adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#5B5BF7" },
+    adaptiveIcon: {
+      foregroundImage: "./assets/adaptive-icon.png",
+      monochromeImage: "./assets/adaptive-icon-monochrome.png", // Android 13+ themed icons
+      backgroundColor: "#050211",                                 // matches the Goalvance logo background
+    },
     permissions: ["POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM"],
   },
   plugins: [
@@ -41,10 +45,10 @@ const config: ExpoConfig = {
     [
       "expo-splash-screen",
       {
-        image: "./assets/splash-icon.png",
-        imageWidth: 120,
-        backgroundColor: "#F7F7FB",
-        dark: { backgroundColor: "#0B0B12" },
+        image: "./assets/splash-icon.png",   // full Goalvance logo (mark + wordmark)
+        imageWidth: 220,
+        backgroundColor: "#050211",
+        dark: { backgroundColor: "#050211" },
       },
     ],
     ["expo-notifications", { color: "#5B5BF7" }],
