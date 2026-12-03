@@ -2,7 +2,12 @@
 import type { ExpoConfig } from "expo/config";
 
 const IS_PROD = process.env.APP_VARIANT === "production";
-const env = (k: string, fallback = "") => process.env[k] ?? fallback;
+// Trim values: a stray space or line break pasted into an env var would otherwise fail validation.
+const env = (k: string, fallback = "") => (process.env[k] ?? "").trim() || fallback;
+
+/** Masks a value for error messages: shows the start/end and length, never the full value. */
+const describe = (v: string) =>
+  !v ? "(empty)" : `"${v.slice(0, 14)}…${v.slice(-4)}" (${v.length} chars)`;
 
 // AdMob application IDs.
 // Google test IDs are available for development.
@@ -22,28 +27,39 @@ const GOOGLE_IOS_URL_SCHEME = env(
 );
 
 // Production configuration validation.
+// EAS reads this config once WITHOUT the expo.dev environment variables (to find the project ID
+// it needs to download them), then again with them. Validating on that first read would always
+// fail, so only validate on EAS build servers (EAS_BUILD=true) or when a value is actually provided.
+const ON_EAS_BUILDER = process.env.EAS_BUILD === "true";
+const shouldCheck = (k: string) => ON_EAS_BUILDER || process.env[k] !== undefined;
+
 if (IS_PROD) {
   if (
+    shouldCheck("EXPO_PUBLIC_ADMOB_APP_ID_IOS") && (
     !/^ca-app-pub-\d{16}~\d{10}$/.test(
       EXPO_PUBLIC_ADMOB_APP_ID_IOS
     ) ||
     EXPO_PUBLIC_ADMOB_APP_ID_IOS.startsWith(
       "ca-app-pub-3940256099942544"
-    )
+    ))
   ) {
     throw new Error(
-      "A valid production EXPO_PUBLIC_ADMOB_APP_ID_IOS is required."
+      "A valid production EXPO_PUBLIC_ADMOB_APP_ID_IOS is required " +
+        "(format ca-app-pub-<16 digits>~<10 digits>, not Google's test ID). " +
+        `Received ${process.env.EXPO_PUBLIC_ADMOB_APP_ID_IOS === undefined ? "nothing: the variable is not set for this build" : describe(EXPO_PUBLIC_ADMOB_APP_ID_IOS)}.`
     );
   }
 
   if (
+    shouldCheck("GOOGLE_IOS_URL_SCHEME") && (
     !GOOGLE_IOS_URL_SCHEME.startsWith(
       "com.googleusercontent.apps."
     ) ||
-    GOOGLE_IOS_URL_SCHEME.includes("REPLACE_ME")
+    GOOGLE_IOS_URL_SCHEME.includes("REPLACE_ME"))
   ) {
     throw new Error(
-      "A valid production GOOGLE_IOS_URL_SCHEME is required."
+      "A valid production GOOGLE_IOS_URL_SCHEME is required (com.googleusercontent.apps.…). " +
+        `Received ${process.env.GOOGLE_IOS_URL_SCHEME === undefined ? "nothing: the variable is not set for this build" : describe(GOOGLE_IOS_URL_SCHEME)}.`
     );
   }
 }
