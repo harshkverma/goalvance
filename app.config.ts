@@ -64,6 +64,18 @@ if (IS_PROD) {
   }
 }
 
+// The app cannot start without Supabase (src/lib/env.ts throws), so never ship a build missing it.
+if (IS_PROD && ON_EAS_BUILDER) {
+  for (const k of ["EXPO_PUBLIC_SUPABASE_URL", "EXPO_PUBLIC_SUPABASE_ANON_KEY"]) {
+    if (!(process.env[k] ?? "").trim()) {
+      throw new Error(
+        `${k} is not set for this production build. Add it to the "production" environment on expo.dev ` +
+          "(eas env:create --environment production ...) or the app will crash on launch."
+      );
+    }
+  }
+}
+
 // Voice mode (AI coach). Apple rejects builds without these purpose strings (ITMS-90683).
 const MICROPHONE_DESCRIPTION = "Goalvance uses the microphone so you can talk to your AI coach.";
 const SPEECH_DESCRIPTION = "Goalvance turns your voice into text so your AI coach can understand you.";
@@ -86,7 +98,9 @@ const config: ExpoConfig = {
       ? "com.goalvance.app"
       : "com.goalvance.app.dev",
 
-    supportsTablet: true,
+    // iPhone-only for v1: avoids required iPad screenshots/iPad review. (iPad support can be added later,
+    // but can never be removed once shipped.)
+    supportsTablet: false,
     usesAppleSignIn: true,
 
     config: {
@@ -122,8 +136,9 @@ const config: ExpoConfig = {
 
     permissions: [
       "POST_NOTIFICATIONS",
-      "SCHEDULE_EXACT_ALARM",
     ],
+    // SCHEDULE_EXACT_ALARM is restricted on Google Play to alarm/calendar apps; reminders don't need it.
+    blockedPermissions: ["android.permission.SCHEDULE_EXACT_ALARM", "android.permission.USE_EXACT_ALARM"],
   },
 
   plugins: [

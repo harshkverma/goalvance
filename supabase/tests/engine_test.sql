@@ -9,6 +9,15 @@ language plpgsql as $$ begin
   raise notice 'ok  %', label;
 end $$;
 
+-- The shipped free release runs in daily-credit mode (20261203000000_daily_ai_credits.sql).
+-- engine/plus/v11/v12 test the original monthly/bonus credit model, so pin it here;
+-- v13_daily_credits_test.sql restores the shipped settings and tests daily mode.
+update app_config set value = v.value::jsonb from (values
+  ('daily_credit_mode','0'), ('signup_bonus_credits','10'), ('ad_daily_cap','5'),
+  ('milestone_reward_credits','1'), ('milestone_reward_monthly_cap','10'),
+  ('ai_monthly_budget_usd','150'), ('ai_price_input_per_m','0.10'), ('ai_price_output_per_m','0.50')
+) as v(key, value) where app_config.key = v.key;
+
 -- ---------- users ----------
 insert into auth.users (id, email, raw_user_meta_data) values
   ('11111111-1111-1111-1111-111111111111', 'ana@example.com', '{"full_name":"Ana Lima"}'),
