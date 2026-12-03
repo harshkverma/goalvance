@@ -1,80 +1,207 @@
+
 import type { ExpoConfig } from "expo/config";
 
 const IS_PROD = process.env.APP_VARIANT === "production";
 const env = (k: string, fallback = "") => process.env[k] ?? fallback;
 
-// Google's public test app ids — replace via env for production builds.
-const ADMOB_ANDROID_APP_ID = env("ADMOB_ANDROID_APP_ID", "ca-app-pub-3940256099942544~3347511713");
-const ADMOB_IOS_APP_ID = env("ADMOB_IOS_APP_ID", "ca-app-pub-3940256099942544~1458002511");
+// AdMob application IDs.
+// Google test IDs are available for development.
+const ADMOB_ANDROID_APP_ID = env(
+  "ADMOB_ANDROID_APP_ID",
+  "ca-app-pub-3940256099942544~3347511713"
+);
+
+const EXPO_PUBLIC_ADMOB_APP_ID_IOS = env(
+  "EXPO_PUBLIC_ADMOB_APP_ID_IOS",
+  "ca-app-pub-3940256099942544~1458002511"
+);
+
+const GOOGLE_IOS_URL_SCHEME = env(
+  "GOOGLE_IOS_URL_SCHEME",
+  "com.googleusercontent.apps.REPLACE_ME"
+);
+
+// Production configuration validation.
+if (IS_PROD) {
+  if (
+    !/^ca-app-pub-\d{16}~\d{10}$/.test(
+      EXPO_PUBLIC_ADMOB_APP_ID_IOS
+    ) ||
+    EXPO_PUBLIC_ADMOB_APP_ID_IOS.startsWith(
+      "ca-app-pub-3940256099942544"
+    )
+  ) {
+    throw new Error(
+      "A valid production EXPO_PUBLIC_ADMOB_APP_ID_IOS is required."
+    );
+  }
+
+  if (
+    !GOOGLE_IOS_URL_SCHEME.startsWith(
+      "com.googleusercontent.apps."
+    ) ||
+    GOOGLE_IOS_URL_SCHEME.includes("REPLACE_ME")
+  ) {
+    throw new Error(
+      "A valid production GOOGLE_IOS_URL_SCHEME is required."
+    );
+  }
+}
+
+const TRACKING_DESCRIPTION =
+  "This permission allows Goalvance to show more relevant advertisements.";
 
 const config: ExpoConfig = {
   name: IS_PROD ? "Goalvance" : "Goalvance (Dev)",
   slug: "goalvance",
+  owner: "harsh-k-verma",
   scheme: "goalvance",
   version: "1.0.0",
   orientation: "portrait",
   icon: "./assets/icon.png",
-  userInterfaceStyle: "automatic",          // enables light/dark/system
+  userInterfaceStyle: "automatic",
+
   ios: {
-    bundleIdentifier: IS_PROD ? "com.goalvance.app" : "com.goalvance.app.dev",
+    bundleIdentifier: IS_PROD
+      ? "com.goalvance.app"
+      : "com.goalvance.app.dev",
+
     supportsTablet: true,
     usesAppleSignIn: true,
-    config: { usesNonExemptEncryption: false },
+
+    config: {
+      usesNonExemptEncryption: false,
+    },
+
     infoPlist: {
-      // Lets the share studio detect and open Instagram/Facebook Stories and WhatsApp directly.
-      LSApplicationQueriesSchemes: ["instagram", "instagram-stories", "facebook-stories", "fb", "whatsapp"],
+      LSApplicationQueriesSchemes: [
+        "instagram",
+        "instagram-stories",
+        "facebook-stories",
+        "fb",
+        "whatsapp",
+      ],
+
       NSUserTrackingUsageDescription:
-        "This lets us show you more relevant ads when you choose to watch one for free AI credits.",
+        TRACKING_DESCRIPTION,
     },
   },
+
   android: {
-    package: IS_PROD ? "com.goalvance.app" : "com.goalvance.app.dev",
-    adaptiveIcon: { foregroundImage: "./assets/adaptive-icon.png", backgroundColor: "#5B5BF7" },
-    permissions: ["POST_NOTIFICATIONS", "SCHEDULE_EXACT_ALARM"],
+    package: IS_PROD
+      ? "com.goalvance.app"
+      : "com.goalvance.app.dev",
+
+    adaptiveIcon: {
+      foregroundImage: "./assets/adaptive-icon.png",
+      backgroundColor: "#5B5BF7",
+    },
+
+    permissions: [
+      "POST_NOTIFICATIONS",
+      "SCHEDULE_EXACT_ALARM",
+    ],
   },
+
   plugins: [
     "expo-router",
     "expo-font",
     "expo-localization",
     "expo-apple-authentication",
     "expo-web-browser",
+
     [
       "expo-splash-screen",
       {
         image: "./assets/splash-icon.png",
         imageWidth: 120,
         backgroundColor: "#F7F7FB",
-        dark: { backgroundColor: "#0B0B12" },
+        dark: {
+          backgroundColor: "#0B0B12",
+        },
       },
     ],
-    ["expo-notifications", { color: "#5B5BF7" }],
-    ["expo-speech-recognition", {
-      microphonePermission: "Goalvance uses the microphone so you can talk to your AI coach.",
-      speechRecognitionPermission: "Goalvance turns your voice into text so your AI coach can understand you.",
-    }],
-    ["expo-media-library", { savePhotosPermission: "Goalvance saves your achievement cards to your photos.", isAccessMediaLocationEnabled: false }],
-    ["expo-image-picker", { photosPermission: "Goalvance uses your photos so you can choose a profile picture.", cameraPermission: false, microphonePermission: false }],
+
+    [
+      "expo-notifications",
+      {
+        color: "#5B5BF7",
+      },
+    ],
+
+    [
+      "expo-speech-recognition",
+      {
+        microphonePermission:
+          "Goalvance uses the microphone so you can talk to your AI coach.",
+        speechRecognitionPermission:
+          "Goalvance turns your voice into text so your AI coach can understand you.",
+      },
+    ],
+
+    [
+      "expo-media-library",
+      {
+        savePhotosPermission:
+          "Goalvance saves your achievement cards to your photos.",
+        isAccessMediaLocationEnabled: false,
+      },
+    ],
+
+    [
+      "expo-image-picker",
+      {
+        photosPermission:
+          "Goalvance uses your photos so you can choose a profile picture.",
+        cameraPermission: false,
+        microphonePermission: false,
+      },
+    ],
+
     [
       "@react-native-google-signin/google-signin",
-      { iosUrlScheme: env("GOOGLE_IOS_URL_SCHEME", "com.googleusercontent.apps.REPLACE_ME") },
+      {
+        iosUrlScheme: GOOGLE_IOS_URL_SCHEME,
+      },
     ],
+
     [
       "react-native-google-mobile-ads",
       {
         androidAppId: ADMOB_ANDROID_APP_ID,
-        iosAppId: ADMOB_IOS_APP_ID,
+        iosAppId: EXPO_PUBLIC_ADMOB_APP_ID_IOS,
         userTrackingUsageDescription:
-          "This lets us show you more relevant ads when you choose to watch one for free AI credits.",
+          TRACKING_DESCRIPTION,
       },
     ],
-    ["expo-build-properties", { ios: { deploymentTarget: "16.4" } }],
+
+    [
+      "expo-build-properties",
+      {
+        ios: {
+          deploymentTarget: "16.4",
+        },
+      },
+    ],
   ],
-  experiments: { typedRoutes: true },
-  extra: {
-    eas: { projectId: env("EAS_PROJECT_ID") },
+
+  experiments: {
+    typedRoutes: true,
   },
-  runtimeVersion: { policy: "appVersion" },
-  updates: { url: env("EAS_UPDATE_URL") || undefined },
+
+  extra: {
+    eas: {
+      projectId: "52fd403a-8663-49f3-b36a-d96693f9d63e",
+    },
+  },
+
+  runtimeVersion: {
+    policy: "appVersion",
+  },
+
+  updates: {
+    url: "https://u.expo.dev/52fd403a-8663-49f3-b36a-d96693f9d63e",
+  },
 };
 
 export default config;
