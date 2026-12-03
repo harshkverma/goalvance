@@ -94,7 +94,8 @@ const config: ExpoConfig = {
 
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-icon.png",
-      backgroundColor: "#5B5BF7",
+      monochromeImage: "./assets/adaptive-icon-monochrome.png", // Android 13+ themed icons
+      backgroundColor: "#050211",                                 // matches the Goalvance logo background
     },
 
     permissions: [
@@ -113,10 +114,13 @@ const config: ExpoConfig = {
     [
       "expo-splash-screen",
       {
-        image: "./assets/splash-icon.png",
-        imageWidth: 120,
+        // Light mode: navy + indigo logo on the app's light background.
+        image: "./assets/splash-icon-light.png",
+        imageWidth: 200,
         backgroundColor: "#F7F7FB",
+        // Dark mode: white + indigo logo on the app's dark background.
         dark: {
+          image: "./assets/splash-icon.png",
           backgroundColor: "#0B0B12",
         },
       },

@@ -9,6 +9,7 @@ import { useTheme } from "@/theme/ThemeProvider";
 import { AuthCancelled, signInWithApple, signInWithGoogle } from "@/lib/auth";
 import { env } from "@/lib/env";
 import { BadgeMedal } from "@/components/BadgeMedal";
+import { Logo } from "@/components/Logo";
 import { Button, PressableScale, Text, TextField, type IconName } from "@/components/ui";
 
 import { supabase } from "@/lib/supabase";
@@ -116,7 +117,8 @@ export default function SignIn() {
       <SafeAreaView style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={{ flexGrow: 1, paddingHorizontal: 24, justifyContent: "space-between", gap: 24 }}>
         <Animated.View entering={FadeInUp.duration(600)} style={{ alignItems: "center", marginTop: 24, gap: 16 }}>
-          <View style={{ flexDirection: "row", alignItems: "center" }}>
+          <Logo width={150} />
+          <View style={{ flexDirection: "row", alignItems: "center", marginTop: 8 }}>
             <View style={{ marginRight: -14, transform: [{ rotate: "-12deg" }, { translateY: 14 }] }}><BadgeMedal tier="silver" icon="flame" size={74} /></View>
             <View style={{ zIndex: 2 }}><BadgeMedal tier="gold" icon="medal" size={100} label="30" /></View>
             <View style={{ marginLeft: -14, transform: [{ rotate: "12deg" }, { translateY: 14 }] }}><BadgeMedal tier="diamond" icon="diamond" size={74} /></View>
