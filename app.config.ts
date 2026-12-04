@@ -80,6 +80,11 @@ if (IS_PROD && ON_EAS_BUILDER) {
 const MICROPHONE_DESCRIPTION = "Goalvance uses the microphone so you can talk to your AI coach.";
 const SPEECH_DESCRIPTION = "Goalvance turns your voice into text so your AI coach can understand you.";
 
+// "Add to calendar" opens the system event editor; Goalvance never reads your calendar.
+// Without explicit strings, expo-calendar's auto-applied plugin inserts a generic default.
+const CALENDAR_DESCRIPTION = "Goalvance adds focus sessions for your goals to your calendar when you ask it to.";
+const REMINDERS_DESCRIPTION = "Goalvance does not use your reminders.";
+
 const TRACKING_DESCRIPTION =
   "This permission allows Goalvance to show more relevant advertisements.";
 
@@ -110,6 +115,11 @@ const config: ExpoConfig = {
     infoPlist: {
       NSMicrophoneUsageDescription: MICROPHONE_DESCRIPTION,
       NSSpeechRecognitionUsageDescription: SPEECH_DESCRIPTION,
+      NSCalendarsUsageDescription: CALENDAR_DESCRIPTION,
+      NSCalendarsWriteOnlyAccessUsageDescription: CALENDAR_DESCRIPTION,
+      NSCalendarsFullAccessUsageDescription: CALENDAR_DESCRIPTION,
+      NSRemindersUsageDescription: REMINDERS_DESCRIPTION,
+      NSRemindersFullAccessUsageDescription: REMINDERS_DESCRIPTION,
       LSApplicationQueriesSchemes: [
         "instagram",
         "instagram-stories",
@@ -138,7 +148,13 @@ const config: ExpoConfig = {
       "POST_NOTIFICATIONS",
     ],
     // SCHEDULE_EXACT_ALARM is restricted on Google Play to alarm/calendar apps; reminders don't need it.
-    blockedPermissions: ["android.permission.SCHEDULE_EXACT_ALARM", "android.permission.USE_EXACT_ALARM"],
+    // Calendar: "Add to calendar" uses Android's insert-event screen, which needs no permission.
+    blockedPermissions: [
+      "android.permission.SCHEDULE_EXACT_ALARM",
+      "android.permission.USE_EXACT_ALARM",
+      "android.permission.READ_CALENDAR",
+      "android.permission.WRITE_CALENDAR",
+    ],
   },
 
   plugins: [
@@ -175,6 +191,14 @@ const config: ExpoConfig = {
       {
         microphonePermission: MICROPHONE_DESCRIPTION,
         speechRecognitionPermission: SPEECH_DESCRIPTION,
+      },
+    ],
+
+    [
+      "expo-calendar",
+      {
+        calendarPermission: CALENDAR_DESCRIPTION,
+        remindersPermission: REMINDERS_DESCRIPTION,
       },
     ],
 
