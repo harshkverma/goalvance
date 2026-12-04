@@ -59,13 +59,13 @@ select count(*) from replace_milestones('f0000000-0000-0000-0000-000000000001', 
 select pg_temp.eq((select credits_awarded from goal_milestones where title = 'Already there'), 0, 'no reward for pre-met milestone');
 select pg_temp.eq((select reached_at is not null from goal_milestones where title = 'Already there'), true, 'pre-met milestone marked reached');
 
--- Final milestone completes the goal
+-- Reaching the goal's target completes it
 select log_check_in('f0000000-0000-0000-0000-000000000001', 40000);
-select pg_temp.eq((select status from goals where id = 'f0000000-0000-0000-0000-000000000001'), 'completed', 'all milestones -> goal completed');
+select pg_temp.eq((select status from goals where id = 'f0000000-0000-0000-0000-000000000001'), 'completed', 'target reached -> goal completed');
 select pg_temp.eq((select count(*)::int from goal_milestones where reached_at is null), 0, 'every milestone reached');
 select pg_temp.eq((select count(*)::int from user_badges where badge_code = 'goal_completed'), 1, 'Finisher badge');
 
--- Habit with streak + periods milestones; completion when all reached
+-- Habit with streak + periods milestones: reaching them all does NOT complete it
 insert into goals (id, title, kind, unit, period, period_target, emoji)
 values ('f0000000-0000-0000-0000-000000000002', 'Meditate', 'habit', 'minutes', 'daily', 10, '🧘');
 select count(*) from replace_milestones('f0000000-0000-0000-0000-000000000002', '[
@@ -81,7 +81,16 @@ set role authenticated;
 select pg_temp.eq((select count(*)::int from goal_milestones where goal_id = 'f0000000-0000-0000-0000-000000000002' and reached_at is not null), 1, 'streak milestone reached at 4-day streak');
 select pg_temp.eq((select periods_met from goals where id = 'f0000000-0000-0000-0000-000000000002'), 4, 'periods_met tracked');
 select log_check_in('f0000000-0000-0000-0000-000000000002', 10);
-select pg_temp.eq((select status from goals where id = 'f0000000-0000-0000-0000-000000000002'), 'completed', 'habit completes after final milestone');
+select pg_temp.eq((select status from goals where id = 'f0000000-0000-0000-0000-000000000002'), 'active', 'habit stays in progress after final milestone');
+select pg_temp.eq((select count(*)::int from goal_milestones where goal_id = 'f0000000-0000-0000-0000-000000000002' and reached_at is null), 0, 'habit milestones all reached');
+
+-- Target goal: every milestone reached but target not reached -> still in progress
+insert into goals (id, title, kind, unit, target_value) values ('f0000000-0000-0000-0000-000000000009', 'Run a 10k race', 'target', 'km', 10);
+select count(*) from replace_milestones('f0000000-0000-0000-0000-000000000009', '[{"title":"Run 3 km","target_value":3}]'::jsonb);
+select jsonb_array_length(log_check_in('f0000000-0000-0000-0000-000000000009', 3) -> 'new_milestones');
+select pg_temp.eq((select status from goals where id = 'f0000000-0000-0000-0000-000000000009'), 'active', 'only milestone reached, target not -> in progress');
+select log_check_in('f0000000-0000-0000-0000-000000000009', 7);
+select pg_temp.eq((select status from goals where id = 'f0000000-0000-0000-0000-000000000009'), 'completed', 'target reached -> completed');
 
 -- Monthly reward cap
 reset role;

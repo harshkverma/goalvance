@@ -50,7 +50,7 @@ export default function Coach() {
   const { data: credits } = useCredits();
   const dailyMode = !env.enablePurchases || credits?.allowance_period === "daily";
   const exhaustedMessage = dailyMode
-    ? "You have used all 10 AI credits for today. Your credits renew automatically each day."
+    ? "You have used all of today's AI credits. They renew automatically each day."
     : "You are out of AI messages this month.";
   const { data: goals } = useGoals();
   const [text, setText] = useState(prompt ?? "");
@@ -97,7 +97,11 @@ export default function Coach() {
 
   const outOfCredits = () => {
     if (dailyMode) {
-      Alert.alert("Daily AI limit reached", exhaustedMessage + " You can still create and track goals manually.", [{ text: "OK" }]);
+      const adsLeft = credits?.ads_left_today ?? 0;
+      Alert.alert("Daily AI limit reached", exhaustedMessage + " You can still create and track goals manually.",
+        adsLeft > 0
+          ? [{ text: "Not now", style: "cancel" }, { text: `Watch an ad (+${credits?.ad_reward ?? 3})`, onPress: () => router.push("/store") }]
+          : [{ text: "OK" }]);
       return;
     }
     Alert.alert("You're out of AI messages",

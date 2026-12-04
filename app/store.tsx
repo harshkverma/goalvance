@@ -21,8 +21,29 @@ export default function Store() {
 
 function DailyCredits() {
   const t = useTheme();
-  const { data: credits, isError, isFetching } = useCredits();
-  const limit = credits?.free_daily ?? 10;
+  const userId = useUserId();
+  const { data: credits, isError, isFetching, refetch } = useCredits();
+  const poll = usePollCredits();
+  const [crediting, setCrediting] = useState(false);
+  const waitForCredit = useCallback(async () => {
+    setCrediting(true);
+    try {
+      const fresh = await poll(credits?.total ?? 0);
+      if (fresh) haptics.success();
+      else {
+        await refetch();
+        Alert.alert("Reward pending", "Credits are added once Google confirms the ad. Check again in a moment.");
+      }
+    } catch {
+      Alert.alert("Balance unavailable", "Could not refresh your credits. Please check again later.");
+    } finally {
+      setCrediting(false);
+    }
+  }, [credits?.total]);
+  const ad = useRewardedAd(userId, waitForCredit);
+  const adsLeft = credits?.ads_left_today ?? 0;
+  const adReward = credits?.ad_reward ?? 0;
+  const limit = (credits?.free_daily ?? 10) + (credits?.ad_credits_today ?? 0);
   const valid = credits?.allowance_period === "daily";
   const remaining = valid ? credits.total : null;
   const resetTime = valid ? new Date(credits.resets_at).toLocaleString(undefined, {
@@ -35,7 +56,7 @@ function DailyCredits() {
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
           <Ionicons name="sparkles" size={20} color="#FFF" />
           <Text variant="caption" color="rgba(255,255,255,0.85)">TODAY'S AVAILABLE CREDITS</Text>
-          {isFetching && <ActivityIndicator color="#FFF" size="small" />}
+          {(isFetching || crediting) && <ActivityIndicator color="#FFF" size="small" />}
         </View>
         <Text variant="display" color="white">{remaining ?? "–"} / {limit} credits</Text>
         <View style={{ height: 8, borderRadius: 8, backgroundColor: "rgba(255,255,255,0.25)", overflow: "hidden" }}>
@@ -43,9 +64,26 @@ function DailyCredits() {
         </View>
         <Text variant="caption" color="rgba(255,255,255,0.85)">{remaining === null ? (isFetching ? "Checking your daily balance" : "Balance unavailable") : `${limit - remaining} credits used today`}</Text>
       </LinearGradient>
+      {adReward > 0 && (
+        <Card style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
+          <View style={{ width: 48, height: 48, borderRadius: 16, backgroundColor: t.colors.successSoft, alignItems: "center", justifyContent: "center" }}>
+            <Ionicons name="play" size={22} color={t.colors.success} />
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text variant="bodyStrong">Watch a short ad</Text>
+            <Text variant="caption" color="muted">{adsLeft > 0 ? `+${adReward} credits today · ${adsLeft} left` : "Come back tomorrow for more"}</Text>
+          </View>
+          <Button
+            title={ad.status === "loading" ? "Loading" : ad.status === "error" ? "Retry" : "Watch"}
+            size="sm" variant="secondary"
+            disabled={crediting || adsLeft <= 0 || ad.status === "loading" || ad.status === "showing"}
+            onPress={() => (ad.status === "error" ? ad.retry() : ad.show())}
+          />
+        </Card>
+      )}
       <Card style={{ gap: 8 }}>
         <Text variant="headline">Daily renewal</Text>
-        <Text color="muted">You receive {limit} credits each day. Unused credits do not carry over.</Text>
+        <Text color="muted">You receive {credits?.free_daily ?? 10} credits each day{adReward > 0 ? ", plus any you earn from ads" : ""}. Unused credits do not carry over.</Text>
         {resetTime && <Text variant="caption" color="primary">Next renewal: {resetTime} (your local time)</Text>}
         <Text variant="caption" color="muted">All balances renew at midnight UTC.</Text>
         {(isError || (!isFetching && !valid)) && <Text variant="caption" color="muted">Daily balance temporarily unavailable. It updates automatically.</Text>}

@@ -1,7 +1,7 @@
 // Global celebration modal: milestones (with their reward and what's next) and badges.
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Modal, View, useWindowDimensions } from "react-native";
-import { router } from "expo-router";
+import { router, usePathname } from "expo-router";
 import { LinearGradient } from "expo-linear-gradient";
 import { Ionicons } from "@expo/vector-icons";
 import Animated, {
@@ -24,9 +24,22 @@ export function CelebrationHost() {
   const shift = useCelebrations((s) => s.shift);
   const { data: myBadges = [] } = useMyBadges();
 
+  // iOS can't present this Modal over a sheet that is being dismissed: the modal is lost and an
+  // invisible window keeps swallowing touches (the "app freezes after logging" bug). So never show it
+  // on screens that close themselves after saving, and wait for any screen transition to finish.
+  const pathname = usePathname();
+  const blocked = /^\/(log\/|goal\/new)/.test(pathname);
+  const [settled, setSettled] = useState(true);
+  useEffect(() => {
+    setSettled(false);
+    const id = setTimeout(() => setSettled(true), 650);
+    return () => clearTimeout(id);
+  }, [pathname]);
+
   const key = item ? (item.kind === "badge" ? `b:${item.code}:${item.goal_id}` : `m:${item.milestone.id}`) : null;
-  useEffect(() => { if (item) haptics.success(); }, [key]);
-  if (!item) return null;
+  const showing = !!item && !blocked && settled;
+  useEffect(() => { if (showing) haptics.success(); }, [key, showing]);
+  if (!item || !showing) return null;
 
   const done = () => {
     const wasLast = useCelebrations.getState().queue.length <= 1;
@@ -36,8 +49,11 @@ export function CelebrationHost() {
   const share = () => {
     const it = item;
     done();
-    if (it.kind === "badge") router.push({ pathname: "/share", params: { type: "badge", code: it.code, goalId: it.goal_id ?? "" } });
-    else router.push({ pathname: "/share", params: { type: "milestone", goalId: it.goal.id, milestoneId: it.milestone.id } });
+    // Let this Modal finish closing before presenting the share screen (iOS can't present two at once).
+    setTimeout(() => {
+      if (it.kind === "badge") router.push({ pathname: "/share", params: { type: "badge", code: it.code, goalId: it.goal_id ?? "" } });
+      else router.push({ pathname: "/share", params: { type: "milestone", goalId: it.goal.id, milestoneId: it.milestone.id } });
+    }, 400);
   };
 
   const confetti = item.kind === "badge" ? [...tierColors[item.tier], t.colors.primary, t.colors.flame] : ["#FFD66B", "#FF7A45", t.colors.primary, "#22C55E"];
@@ -62,7 +78,7 @@ export function CelebrationHost() {
 function MilestoneBody({ item }: { item: Extract<Celebration, { kind: "milestone" }> }) {
   const t = useTheme();
   const m = item.milestone;
-  const finished = m.index === m.total;
+  const finished = item.goal.status === "completed";
   return (
     <>
       <Pulse>

@@ -1,26 +1,35 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Platform } from "react-native";
-import mobileAds, { AdEventType, AdsConsent, RewardedAd, RewardedAdEventType, TestIds } from "react-native-google-mobile-ads";
+import mobileAds, { AdEventType, AdsConsent, AdsConsentStatus, RewardedAd, RewardedAdEventType, TestIds } from "react-native-google-mobile-ads";
 import { env } from "./env";
 
 let initialized: Promise<boolean> | null = null;
 
 export function initAds(): Promise<boolean> {
   initialized ??= (async () => {
+    // Google's consent (UMP) lookup fails when no privacy message is published in AdMob and always
+    // fails with Google's test app ID, which silently disabled every ad. Only a user who must answer a
+    // consent form and hasn't (status REQUIRED) blocks ads; we request non-personalized ads regardless.
+    let canRequest = false;
     try {
-      const consent = await AdsConsent.gatherConsent();
-
-      if (!consent.canRequestAds) {
-        return false;
+      canRequest = (await AdsConsent.gatherConsent()).canRequestAds;
+    } catch (error) {
+      if (__DEV__) console.log("[AdMob] Consent lookup failed:", error);
+    }
+    if (!canRequest) {
+      try {
+        const info = await AdsConsent.getConsentInfo();
+        canRequest = info.canRequestAds || info.status !== AdsConsentStatus.REQUIRED;
+      } catch {
+        canRequest = __DEV__;
       }
-
+    }
+    if (!canRequest) return false;
+    try {
       await mobileAds().initialize();
       return true;
     } catch (error) {
-      if (__DEV__) {
-        console.log("[AdMob] Initialization failed:", error);
-      }
-
+      if (__DEV__) console.log("[AdMob] Initialization failed:", error);
       return false;
     }
   })().then((ready) => {
