@@ -10,8 +10,8 @@ export default function TabsLayout() {
   const { session, loading } = useAuth();
   const plan = usePlan();
   const insets = useSafeAreaInsets();
-  const showBanner = Platform.OS === "ios" && !loading && !!session &&
-    !plan.isFetching && !plan.isError && plan.data?.is_plus === false;
+  // Don't hide on background refetches: that unmounted the banner (and reloaded the ad) on every refresh.
+  const showBanner = Platform.OS === "ios" && !loading && !!session && plan.data?.is_plus === false;
 
   return (
     <Tabs

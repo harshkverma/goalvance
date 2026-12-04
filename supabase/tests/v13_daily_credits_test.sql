@@ -8,7 +8,7 @@ end $$;
 
 -- Restore exactly what the migration ships.
 update app_config set value = v.value::jsonb from (values
-  ('daily_credit_mode','1'), ('free_daily_credits','10'), ('signup_bonus_credits','0'), ('ad_daily_cap','0'),
+  ('daily_credit_mode','1'), ('free_daily_credits','10'), ('signup_bonus_credits','0'), ('ad_daily_cap','3'), ('ad_reward_credits','3'),
   ('milestone_reward_credits','0'), ('milestone_reward_monthly_cap','0'),
   ('ai_monthly_budget_usd','50'), ('ai_price_input_per_m','0.15'), ('ai_price_output_per_m','0.60')
 ) as v(key, value) where app_config.key = v.key;
@@ -37,14 +37,26 @@ end $$;
 select refund_credits('88888888-8888-8888-8888-888888888888', 'd-10');
 select refund_credits('88888888-8888-8888-8888-888888888888', 'd-10');   -- duplicate refund ignored
 select pg_temp.eq(spend_credits('88888888-8888-8888-8888-888888888888', 1, 'd-12'), 0, 'failed request refunded once, usable again');
-select pg_temp.eq(grant_ad_reward('88888888-8888-8888-8888-888888888888', 'ad-x'), null::int, 'no ad rewards in daily mode');
+-- Rewarded ads add to today's allowance (3 credits each, 3 ads a day), idempotent per transaction.
+select pg_temp.eq(grant_ad_reward('88888888-8888-8888-8888-888888888888', 'ad-1'), 3, 'ad adds 3 credits to today');
+select pg_temp.eq(grant_ad_reward('88888888-8888-8888-8888-888888888888', 'ad-1'), 3, 'retried callback grants nothing extra');
+select pg_temp.eq(grant_ad_reward('88888888-8888-8888-8888-888888888888', 'ad-2'), 6, 'second ad');
+select pg_temp.eq(grant_ad_reward('88888888-8888-8888-8888-888888888888', 'ad-3'), 9, 'third ad');
+select pg_temp.eq(grant_ad_reward('88888888-8888-8888-8888-888888888888', 'ad-4'), null::int, 'fourth ad today refused (cap 3)');
+select pg_temp.eq(spend_credits('88888888-8888-8888-8888-888888888888', 9, 'd-ads'), 0, 'ad credits are spendable');
+select pg_temp.eq((select coalesce(sum(bonus_credits),0)::int from profiles where id = '88888888-8888-8888-8888-888888888888'), 0, 'ad credits never become carry-over bonus');
+reset role;
+set role authenticated;
+select pg_temp.eq((get_credit_balance() ->> 'ads_left_today')::int, 0, 'balance reports no ads left');
+select pg_temp.eq((get_credit_balance() ->> 'ad_credits_today')::int, 9, 'balance reports ad credits today');
 reset role;
 
 -- Yesterday's usage doesn't count against today.
 update credit_ledger set created_at = created_at - interval '1 day'
- where user_id = '88888888-8888-8888-8888-888888888888' and reason in ('daily_ai_usage', 'daily_ai_refund');
+ where user_id = '88888888-8888-8888-8888-888888888888' and reason in ('daily_ai_usage', 'daily_ai_refund', 'ad_reward');
 set role authenticated;
 select pg_temp.eq((get_credit_balance() ->> 'total')::int, 10, 'allowance resets the next UTC day');
+select pg_temp.eq((get_credit_balance() ->> 'ads_left_today')::int, 3, 'ad limit resets the next UTC day');
 
 -- Milestones still complete, but award no credits in the free release.
 insert into goals (id, title, kind, unit, target_value) values ('dddddddd-0000-0000-0000-000000000001', 'Save $1,000', 'target', '$', 1000);

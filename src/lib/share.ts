@@ -2,7 +2,7 @@ import type { ComponentRef } from "react";
 // Captures a share card and sends it to a specific app (Instagram/Facebook Stories, WhatsApp)
 // or the system share sheet; can also save it to Photos.
 import type { RefObject } from "react";
-import { PixelRatio, Platform, type View } from "react-native";
+import { Linking, PixelRatio, Platform, type View } from "react-native";
 import { captureRef } from "react-native-view-shot";
 import Share from "react-native-share";
 import * as MediaLibrary from "expo-media-library/legacy";
@@ -20,30 +20,58 @@ export async function captureCard(ref: RefObject<ComponentRef<typeof View> | nul
   });
 }
 
-export async function shareTo(target: Target, uri: string, message: string) {
+const APP: Record<Exclude<Target, "more">, { name: string; scheme: string }> = {
+  instagram: { name: "Instagram", scheme: "instagram-stories://" },
+  facebook: { name: "Facebook", scheme: "facebook-stories://" },
+  whatsapp: { name: "WhatsApp", scheme: "whatsapp://" },
+};
+
+/** True if the app is installed (its scheme is listed in LSApplicationQueriesSchemes in app.config.ts). */
+async function isInstalled(scheme: string) {
+  // Android 11+ hides other apps from canOpenURL without <queries>; there react-native-share itself
+  // reports a missing app (and we fall back below), so only check on iOS.
+  if (Platform.OS !== "ios") return true;
+  try { return await Linking.canOpenURL(scheme); } catch { return false; }
+}
+
+/**
+ * Shares the card to one app, falling back to the system share sheet when that isn't possible.
+ * Calls `notify` with a short note before falling back (e.g. "WhatsApp isn't installed").
+ * Never sends people to the App Store: react-native-share does that for WhatsApp when it's missing.
+ */
+export async function shareTo(target: Target, uri: string, message: string, notify?: (note: string) => void): Promise<void> {
   const fileUrl = uri.startsWith("file://") ? uri : `file://${uri}`;
-  try {
-    if (target === "instagram" && env.facebookAppId) {
-      await Share.shareSingle({
-        social: Share.Social.INSTAGRAM_STORIES, appId: env.facebookAppId, backgroundImage: fileUrl,
-        backgroundTopColor: "#06061A", backgroundBottomColor: "#4338CA", attributionURL: env.shareUrl,
-      } as any);
-      return;
+  let note: string | null = null;
+  if (target !== "more") {
+    const app = APP[target];
+    const storiesNeedAppId = target !== "whatsapp" && !env.facebookAppId;
+    if (!(await isInstalled(app.scheme))) {
+      note = `${app.name} isn't installed on this device`;
+    } else if (storiesNeedAppId) {
+      // Meta requires an App ID for direct Stories sharing; the share sheet still offers the app.
+      if (__DEV__) console.log("[share] EXPO_PUBLIC_FACEBOOK_APP_ID is not set; using the share sheet for", app.name);
+    } else {
+      try {
+        if (target === "instagram") {
+          await Share.shareSingle({
+            social: Share.Social.INSTAGRAM_STORIES, appId: env.facebookAppId, backgroundImage: fileUrl,
+            backgroundTopColor: "#06061A", backgroundBottomColor: "#4338CA", attributionURL: env.shareUrl,
+          } as any);
+        } else if (target === "facebook") {
+          await Share.shareSingle({
+            social: Share.Social.FACEBOOK_STORIES, appId: env.facebookAppId, backgroundImage: fileUrl, attributionURL: env.shareUrl,
+          } as any);
+        } else {
+          await Share.shareSingle({ social: Share.Social.WHATSAPP, url: fileUrl, type: "image/png", message } as any);
+        }
+        return;
+      } catch (e: any) {
+        if (String(e?.message ?? e).toLowerCase().includes("cancel")) return;
+        // Any other failure: fall through to the share sheet.
+      }
     }
-    if (target === "facebook" && env.facebookAppId) {
-      await Share.shareSingle({
-        social: Share.Social.FACEBOOK_STORIES, appId: env.facebookAppId, backgroundImage: fileUrl, attributionURL: env.shareUrl,
-      } as any);
-      return;
-    }
-    if (target === "whatsapp") {
-      await Share.shareSingle({ social: Share.Social.WHATSAPP, url: fileUrl, type: "image/png", message } as any);
-      return;
-    }
-  } catch (e: any) {
-    // App not installed or user cancelled → fall through to the system sheet (unless a plain cancel).
-    if (String(e?.message ?? e).toLowerCase().includes("cancel")) return;
   }
+  if (note) notify?.(note);
   await Share.open({ url: fileUrl, type: "image/png", message, failOnCancel: false });
 }
 

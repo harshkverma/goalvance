@@ -107,7 +107,7 @@ export default function ShareStudio() {
         toast(ok ? { message: "Saved to Photos", icon: "checkmark-circle", tone: "success" }
           : { message: "Allow photo access in Settings to save", icon: "alert-circle", tone: "error" });
       } else {
-        await shareTo(target, uri, content!.msg);
+        await shareTo(target, uri, content!.msg, (note) => toast({ message: note, icon: "information-circle" }));
       }
     } catch (e) {
       toast({ message: "Couldn't share. Try again.", icon: "alert-circle", tone: "error" });

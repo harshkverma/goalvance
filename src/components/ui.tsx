@@ -146,6 +146,10 @@ export function Chip({ label, selected, onPress, icon, tint }:
 export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextInputProps & { label?: string; hint?: string; suffix?: string }>(
   function TextField({ label, hint, suffix, style, ...rest }, ref) {
     const t = useTheme();
+    // A single-line iOS TextInput clips glyphs when lineHeight is smaller than the font
+    // (e.g. fontSize 28 with body's lineHeight 21), so derive the line height from the font size.
+    const fontSize = (StyleSheet.flatten(style)?.fontSize as number | undefined) ?? t.typography.body.fontSize;
+    const lineHeight = rest.multiline ? Math.round(fontSize * 1.4) : undefined;
     return (
       <View style={{ gap: 6 }}>
         {label && <Text variant="caption" color="muted">{label}</Text>}
@@ -157,7 +161,7 @@ export const TextField = forwardRef<ComponentRef<typeof TextInput>, TextInputPro
             ref={ref}
             placeholderTextColor={t.colors.textSubtle}
             selectionColor={t.colors.primary}
-            style={[t.typography.body, { flex: 1, color: t.colors.text, paddingVertical: 12 }, style]}
+            style={[t.typography.body, { flex: 1, color: t.colors.text, paddingVertical: 12 }, style, { lineHeight }]}
             {...rest}
           />
           {suffix && <Text variant="bodyStrong" color="muted">{suffix}</Text>}

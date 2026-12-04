@@ -151,6 +151,8 @@ export type CreditBalance = {
   total: number;
   free_monthly: number;
   free_daily?: number;
+  /** Credits earned from rewarded ads today (daily mode). */
+  ad_credits_today?: number;
   allowance_period?: "daily" | "monthly";
   resets_at: string;
   ad_reward: number;
